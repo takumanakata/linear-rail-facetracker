@@ -69,13 +69,13 @@ summary::before{content:"+";display:inline-block;width:14px} details[open] summa
 </head>
 <body>
 <header>
-  <b>SIGHTLINE</b><i>PAN · TILT · TRACK — 0.6.1</i>
+  <b>SIGHTLINE</b><i>PAN · TILT · TRACK — 0.7</i>
   <div class="st"><span id="tLink" class="tag">Offline</span><span id="tState" class="tag">—</span><span id="tTrk" class="tag">Track off</span></div>
 </header>
 
 <aside class="sq">
   <h2>Link</h2>
-  <div class="row"><button id="bConn" class="pri">Connect Arduino</button></div>
+  <div class="row"><button id="bConn" class="pri">Connect USB</button><button id="bBle" class="pri">Bluetooth</button></div>
   <div class="row"><button id="bSim">Simulate</button><button id="bUnlock" disabled>Unlock</button></div>
 
   <h2>Axes</h2>
@@ -181,17 +181,31 @@ function posAt(i,t){ if(!HIST.length) return pos(i); for(let k=HIST.length-1;k>0
 async function connect(sim){
   if(G.link) return;
   try{
-    if(sim){ G.sim=true; G.link=new SimGrbl(onData); G.write=s=>G.link.write(s); }
+    if(sim===true){ G.sim=true; G.link=new SimGrbl(onData); G.write=s=>G.link.write(s); }
+    else if(sim==='ble'){
+      if(!navigator.bluetooth){log('This browser has no Web Bluetooth. Open in Chrome or Edge on a computer.','er');return;}
+      const NUS='6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+      const dev=await navigator.bluetooth.requestDevice({filters:[{services:[NUS]}]});
+      const gatt=await dev.gatt.connect(), svc=await gatt.getPrimaryService(NUS);
+      const rxc=await svc.getCharacteristic('6e400002-b5a3-f393-e0a9-e50e24dcca9e'), txc=await svc.getCharacteristic('6e400003-b5a3-f393-e0a9-e50e24dcca9e');
+      const enc=new TextEncoder(), dec=new TextDecoder(); let q=[], busy=false;
+      const pump=async()=>{ if(busy) return; busy=true;
+        try{ while(q.length&&gatt.connected){ const b=enc.encode(q.join('')); q=[]; for(let i=0;i<b.length;i+=180) await rxc.writeValueWithoutResponse(b.slice(i,i+180)); } }
+        catch(e){ log('Send error '+e,'er'); } busy=false; };
+      txc.addEventListener('characteristicvaluechanged',e=>onData(dec.decode(e.target.value,{stream:true}))); await txc.startNotifications();
+      dev.addEventListener('gattserverdisconnected',()=>{ if(G.link===dev){ log('Bluetooth disconnected','er'); disconnected(); } });
+      G.sim=false; G.ble=dev; G.link=dev; G.write=s=>{ q.push(s); pump(); };
+    }
     else{ if(!('serial' in navigator)){log('This browser has no Web Serial. Open in Chrome or Edge.','er');return;}
       const port=await navigator.serial.requestPort(); await port.open({baudRate:115200}); G.port=port; G.link=port;
       const w=port.writable.getWriter(), enc=new TextEncoder(); G.write=s=>w.write(enc.encode(s)).catch(e=>log('Send error '+e,'er'));
       (async()=>{const r=port.readable.pipeThrough(new TextDecoderStream()).getReader(); try{for(;;){const {value,done}=await r.read(); if(done)break; onData(value);}}catch(e){log('Disconnected: '+e,'er');} disconnected();})(); }
-    $('tLink').textContent=sim?'Simulator':'Linked'; $('tLink').className='tag '+(sim?'warn':'on');
-    ['bUnlock','bWrite','cmdIn'].forEach(i=>$(i).disabled=false); $('bConn').disabled=$('bSim').disabled=true;
-    G.poll=setInterval(()=>G.write('?'),60); setTimeout(()=>send('$$'),sim?200:2200);
+    $('tLink').textContent=sim===true?'Simulator':sim==='ble'?'Bluetooth':'Linked'; $('tLink').className='tag '+(sim===true?'warn':'on');
+    ['bUnlock','bWrite','cmdIn'].forEach(i=>$(i).disabled=false); $('bConn').disabled=$('bBle').disabled=$('bSim').disabled=true;
+    G.poll=setInterval(()=>G.write('?'),sim==='ble'?80:60); setTimeout(()=>send('$$'),sim?400:2200);
   }catch(e){log('Could not connect: '+e.message,'er');}
 }
-function disconnected(){clearInterval(G.poll);G.link=null;$('tLink').textContent='Offline';$('tLink').className='tag';$('bConn').disabled=$('bSim').disabled=false;}
+function disconnected(){clearInterval(G.poll);G.link=null;$('tLink').textContent='Offline';$('tLink').className='tag';$('bConn').disabled=$('bBle').disabled=$('bSim').disabled=false;}
 function onData(chunk){ G.rx+=chunk; let i; while((i=G.rx.indexOf('\n'))>=0){const l=G.rx.slice(0,i).trim(); G.rx=G.rx.slice(i+1); if(l) onLine(l);} }
 function onLine(l){
   if(l[0]==='<'){ const p=l.slice(1,-1).split('|'); G.state=p[0];
@@ -240,7 +254,7 @@ const KEY={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]};
 addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT'&&e.target.type!=='checkbox')return; if(e.code==='Space'){e.preventDefault();stopAll();return;} const k=KEY[e.key]; if(k&&!e.repeat){e.preventDefault();press(...k);} });
 addEventListener('keyup',e=>{ if(KEY[e.key]) release(); });
 addEventListener('blur',release);
-$('bStop').onclick=stopAll; $('bConn').onclick=()=>connect(false); $('bSim').onclick=()=>connect(true);
+$('bStop').onclick=stopAll; $('bConn').onclick=()=>connect(false); $('bSim').onclick=()=>connect(true); $('bBle').onclick=()=>connect('ble');
 $('bUnlock').onclick=()=>send('$X'); $('bHome0').onclick=()=>goZero([A.pan,A.tilt]);
 $('z0P').onclick=()=>setZero(A.pan); $('z0T').onclick=()=>setZero(A.tilt); $('g0P').onclick=()=>goZero([A.pan]); $('g0T').onclick=()=>goZero([A.tilt]);
 $('axPan').onchange=$('axTilt').onchange=showSet;

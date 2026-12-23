@@ -42,11 +42,12 @@ label.ck{display:flex;gap:8px;align-items:center;color:var(--dim);margin:6px 0;f
 main{position:relative;overflow:hidden;border:1px solid var(--ln);background:#000}
 video,canvas#hud{position:absolute;inset:0;width:100%;height:100%}
 canvas#hud{cursor:crosshair}
+#zring{position:absolute;right:18px;bottom:18px;z-index:4;cursor:grab;touch-action:none;user-select:none} #zring:active{cursor:grabbing}
 .ov{position:absolute;left:0;right:0;bottom:22px;display:flex;justify-content:center;pointer-events:none;z-index:4}
 .ov button{pointer-events:auto;padding:11px 26px;font-size:10.5px;letter-spacing:.3em;border-color:var(--ln2);background:rgba(6,9,12,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:99px;corner-shape:round;display:flex;align-items:center;gap:12px}
 .ov button .dot{width:7px;height:7px;border-radius:50%;border:1px solid var(--ice)}
 .ov button.act{background:var(--or);border-color:var(--or);color:#160700;font-weight:500} .ov button.act .dot{background:#160700;border-color:#160700}
-video{object-fit:cover;opacity:.92} video.mir{transform:scaleX(-1)}
+video{object-fit:cover;opacity:.92} 
 .ax{padding:2px 0 12px;margin-bottom:6px}
 .ax .nm{display:flex;justify-content:space-between;color:var(--dim);font-size:9px;letter-spacing:.34em;text-transform:uppercase}
 .ax .val{font-size:54px;font-weight:100;text-align:right;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
@@ -65,7 +66,7 @@ footer{grid-column:1/4;display:grid;grid-template-columns:1fr 300px;gap:12px}
 </head>
 <body>
 <header>
-  <b>SIGHTLINE</b><i>PAN · TILT · TRACK — 0.4.1</i>
+  <b>SIGHTLINE</b><i>PAN · TILT · TRACK — 0.6</i>
   <div class="st"><span id="tLink" class="tag">Offline</span><span id="tState" class="tag">—</span><span id="tTrk" class="tag">Track off</span></div>
 </header>
 
@@ -100,8 +101,9 @@ footer{grid-column:1/4;display:grid;grid-template-columns:1fr 300px;gap:12px}
 
   <h2>Face tracking</h2>
   <div class="row"><button id="bTrk" disabled>Start tracking</button></div>
-  <div class="row"><label>Gain</label><input type="number" id="kp" value="1.5" step="0.1"></div>
-  <div class="row"><label>Dead zone °</label><input type="number" id="dead" value="1.5" step="0.5"></div>
+  <div class="row"><label>Gain</label><input type="number" id="kp" value="2.5" step="0.1"></div>
+  <div class="row"><label>Dead zone °</label><input type="number" id="dead" value="1" step="0.5"></div>
+  <div class="row"><label>Camera delay ms</label><input type="number" id="lat" value="180" step="20"></div>
   <div class="hint" id="trkMsg">Open a camera first.</div>
   <div class="hint">With tracking off: click a point on the picture to centre it, or drag to steer.</div>
 </aside>
@@ -109,6 +111,7 @@ footer{grid-column:1/4;display:grid;grid-template-columns:1fr 300px;gap:12px}
 <main class="sq">
   <video id="vid" autoplay playsinline muted></video>
   <canvas id="hud"></canvas>
+  <svg id="zring" hidden viewBox="-70 -70 140 140" width="150" height="150"></svg>
   <div class="ov"><button id="bTrk2" hidden><span class="dot"></span><span id="bTrk2t">Track face</span></button></div>
 </main>
 
@@ -169,7 +172,8 @@ class SimGrbl{
 
 /* ---------- GRBL とのやりとり ---------- */
 const G={link:null,writer:null,port:null,sim:false,state:'—',mpos:[0,0,0],wco:[0,0,0],pend:0,set:{},rx:''};
-const AX='XYZ';
+const AX='XYZ', HIST=[];
+function posAt(i,t){ if(!HIST.length) return pos(i); for(let k=HIST.length-1;k>0;k--){ const a=HIST[k-1], b=HIST[k]; if(a.t<=t){ if(b.t<=t) return b.p[i]; return a.p[i]+(b.p[i]-a.p[i])*(t-a.t)/(b.t-a.t); } } return HIST[0].p[i]; }
 async function connect(sim){
   if(G.link) return;
   try{
@@ -180,7 +184,7 @@ async function connect(sim){
       (async()=>{const r=port.readable.pipeThrough(new TextDecoderStream()).getReader(); try{for(;;){const {value,done}=await r.read(); if(done)break; onData(value);}}catch(e){log('Disconnected: '+e,'er');} disconnected();})(); }
     $('tLink').textContent=sim?'Simulator':'Linked'; $('tLink').className='tag '+(sim?'warn':'on');
     ['bUnlock','bWrite','cmdIn'].forEach(i=>$(i).disabled=false); $('bConn').disabled=$('bSim').disabled=true;
-    G.poll=setInterval(()=>G.write('?'),120); setTimeout(()=>send('$$'),sim?200:2200);
+    G.poll=setInterval(()=>G.write('?'),60); setTimeout(()=>send('$$'),sim?200:2200);
   }catch(e){log('Could not connect: '+e.message,'er');}
 }
 function disconnected(){clearInterval(G.poll);G.link=null;$('tLink').textContent='Offline';$('tLink').className='tag';$('bConn').disabled=$('bSim').disabled=false;}
@@ -188,6 +192,7 @@ function onData(chunk){ G.rx+=chunk; let i; while((i=G.rx.indexOf('\n'))>=0){con
 function onLine(l){
   if(l[0]==='<'){ const p=l.slice(1,-1).split('|'); G.state=p[0];
     for(const f of p){ if(f.startsWith('MPos:'))G.mpos=f.slice(5).split(',').map(Number); else if(f.startsWith('WPos:'))G.wpos=f.slice(5).split(',').map(Number); else if(f.startsWith('WCO:'))G.wco=f.slice(4).split(',').map(Number); }
+    HIST.push({t:performance.now(),p:[pos(0),pos(1),pos(2)]}); if(HIST.length>60) HIST.shift();
     return; }
   if(l==='ok'){G.pend=Math.max(0,G.pend-1);return;}
   if(l.startsWith('error')){G.pend=Math.max(0,G.pend-1);log(l+errHint(l),'er');return;}
@@ -212,9 +217,14 @@ function jogRel(dp,dt,v,quiet){ dp=clampDelta(A.pan,dp); dt=clampDelta(A.tilt,dt
   if(letter(A.pan)===letter(A.tilt)){log('Pan and tilt are set to the same axis','er');return;}
   let s='$J=G91 G21'; if(Math.abs(dp)>=1e-3)s+=` ${letter(A.pan)}${(dp*sign(A.pan)).toFixed(3)}`; if(Math.abs(dt)>=1e-3)s+=` ${letter(A.tilt)}${(dt*sign(A.tilt)).toFixed(3)}`;
   send(s+` F${(v*60).toFixed(0)}`,quiet); }
+const ST={until:0};
+function stream(vp,vt){ const sp=Math.hypot(vp,vt), now=performance.now(); if(sp<0.15) return;
+  if(G.state==='Idle'&&G.pend===0&&ST.until<now) ST.until=now;
+  if(ST.until-now>50) return;                       // the machine still has work queued: do not pile up more
+  const T=0.12; jogRel(vp*T,vt*T,sp,true); ST.until=Math.max(now,ST.until)+T*1000; }
 function goZero(list){ let s='$J=G90 G21'; for(const a of list) s+=` ${letter(a)}0`; send(s+` F${(num('jv')*60).toFixed(0)}`); }
 function setZero(a){ if(G.state!=='Idle'){log('Wait until it stops','er');return;} send(`G10 L20 P1 ${letter(a)}0`); a.zero=true; $(a.z).textContent='Zero set'; $(a.z).className='z ok'; }
-function stopAll(){ trk.on&&toggleTrack(); rt(0x85); held=null; log('■ STOP','er'); }
+function stopAll(){ trk.on&&toggleTrack(); rt(0x85); held=null; ST.until=0; log('■ STOP','er'); }
 
 /* 手動 */
 let step=0, held=null;
@@ -243,10 +253,20 @@ $('bFix').onclick=()=>{ const m=Math.abs(num('meas')), cur=G.set[100+idx(A.pan)]
   const nv=cur*10/m; $('spd').value=nv.toFixed(3); saveCfg(); log(`Steps/degree ${cur} → ${nv.toFixed(3)}`); $('meas').value=''; writeCfg(); };
 
 /* ---------- カメラと顔 ---------- */
+const ZM={z:1,max:5,real:null};   // real = {min,max,track} when the camera itself can zoom
+const D2R=Math.PI/180;
+function narrow(fov,k){ return 2*Math.atan(Math.tan(fov*D2R/2)/k)/D2R; }
+function fovFrame(){ const f=num('fov')||65; return ZM.real?narrow(f,ZM.z):f; }      // angle covered by the whole camera frame
+function zDisp(){ return ZM.real?1:ZM.z; }                                            // extra magnification done on screen
+function fovView(){ return narrow(fovFrame(),zDisp()); }
+function setZoom(z){ ZM.z=Math.max(1,Math.min(ZM.max,z));
+  if(ZM.real){ const r=ZM.real; r.track.applyConstraints({advanced:[{zoom:Math.max(r.min,Math.min(r.max,r.min*ZM.z))}]}).catch(()=>{}); }
+  vid.style.transform=`${$('mir').checked?'scaleX(-1) ':''}scale(${zDisp()})`; drawRing(); }
 const vid=$('vid'), trk={on:false,det:null,face:null,last:0,lost:0};
-$('mir').onchange=()=>vid.classList.toggle('mir',$('mir').checked);
+$('mir').onchange=()=>setZoom(ZM.z);
 async function startCam(id){ try{ if(vid.srcObject)vid.srcObject.getTracks().forEach(t=>t.stop());
-    vid.srcObject=await navigator.mediaDevices.getUserMedia({video:id?{deviceId:{exact:id},width:{ideal:1280}}:{width:{ideal:1280}},audio:false});
+    vid.srcObject=await navigator.mediaDevices.getUserMedia({video:id?{deviceId:{exact:id},width:{ideal:1280},zoom:true}:{width:{ideal:1280},zoom:true},audio:false});
+    { const tk=vid.srcObject.getVideoTracks()[0], c=(tk.getCapabilities&&tk.getCapabilities())||{}; ZM.real=(c.zoom&&c.zoom.max>c.zoom.min)?{min:c.zoom.min||1,max:c.zoom.max,track:tk}:null; ZM.max=ZM.real?Math.max(1.01,ZM.real.max/ZM.real.min):5; $('zring').hidden=false; setZoom(1); log(ZM.real?`Zoom: this camera zooms its own lens (up to ${ZM.max.toFixed(1)}×)`:'Zoom: this camera has no remote zoom — the ring magnifies the picture on screen'); }
     const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'), cur=vid.srcObject.getVideoTracks()[0].getSettings().deviceId;
     $('camSel').innerHTML=''; ds.forEach(d=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||'Camera';o.selected=d.deviceId===cur;$('camSel').appendChild(o);});
     $('bTrk').disabled=false; $('bTrk2').hidden=false; $('trkMsg').textContent='Loading face detector…'; loadDetector();
@@ -263,23 +283,54 @@ async function loadDetector(){ if(trk.det) { $('trkMsg').textContent='Face detec
     else{ $('trkMsg').textContent='Face detector failed to load (needs internet)'; log('Face detector: '+e.message,'er'); } } }
 function toggleTrack(){ if(!trk.on&&!cfgOK()){log('Machine settings are not written yet — press Write to Arduino first','er');return;} trk.on=!trk.on; $('bTrk').textContent=trk.on?'Stop tracking':'Start tracking'; $('bTrk').classList.toggle('act',trk.on); $('bTrk2t').textContent=trk.on?'Tracking — tap to stop':'Track face'; $('bTrk2').classList.toggle('act',trk.on); $('tTrk').textContent=trk.on?'Tracking':'Track off'; $('tTrk').className='tag'+(trk.on?' on':''); if(!trk.on) rt(0x85); }
 $('bTrk').onclick=toggleTrack; $('bTrk2').onclick=toggleTrack;
-async function visionLoop(){ const DT=0.1;
-  if(trk.det&&vid.readyState>=2&&vid.videoWidth){ try{ const fs=await trk.det(performance.now()); fs.sort((a,b)=>b.w*b.h-a.w*a.h); trk.face=fs[0]||null; }catch(e){trk.face=null;} }
+const TR={v:[0,0],mv:[false,false],n:0,hz:0,t0:performance.now(),last:0,w:null,wv:[0,0]};
+function degAt(a,t){ return posAt(idx(a),t)*sign(a); }
+async function visionStep(){
+  const now=performance.now();
+  if(trk.det&&vid.readyState>=2&&vid.videoWidth){ try{ const fs=await trk.det(now); fs.sort((a,b)=>b.w*b.h-a.w*a.h); trk.face=fs[0]||null; TR.n++; }catch(e){trk.face=null;} }
+  if(now-TR.t0>1000){ TR.hz=TR.n*1000/(now-TR.t0); TR.n=0; TR.t0=now; if(trk.det&&vid.srcObject) $('trkMsg').textContent=`Face detector ready · ${TR.hz.toFixed(0)} Hz`; }
+  const dt=Math.min(0.2,(now-(TR.last||now))/1000)||0.05; TR.last=now;
   if(trk.on&&G.link){
-    if(trk.face){ trk.lost=0; const f=trk.face, W=vid.videoWidth, H=vid.videoHeight, fovH=num('fov'), fovV=fovH*H/W;
-      let ex=((f.x+f.w/2)/W-0.5)*fovH, ey=-((f.y+f.h*0.45)/H-0.5)*fovV; trk.err=[ex,ey];
-      const dz=num('dead'), kp=num('kp'), vm=num('vmax')*0.6; if(Math.abs(ex)<dz)ex=0; if(Math.abs(ey)<dz)ey=0;
-      const vp=Math.max(-vm,Math.min(vm,ex*kp)), vt=Math.max(-vm,Math.min(vm,ey*kp)), sp=Math.hypot(vp,vt);
-      if(sp>0.2&&G.pend<3) jogRel(vp*DT*1.4,vt*DT*1.4,sp,true); }
-    else if(++trk.lost===5){ rt(0x85); }
-  }
-  setTimeout(visionLoop,DT*1000); }
-visionLoop();
+    if(trk.face){ trk.lost=0; const f=trk.face, W=vid.videoWidth, H=vid.videoHeight, fovH=fovFrame(), fovV=fovH*H/W, lat=num('lat');
+      // where the face was in the picture, minus how far the head has turned since that picture was taken
+      const raw=[((f.x+f.w/2)/W-0.5)*fovH, -((f.y+f.h*0.45)/H-0.5)*fovV], then=[degAt(A.pan,now-lat),degAt(A.tilt,now-lat)];
+      const w=[then[0]+raw[0],then[1]+raw[1]];                       // where the face is, in machine angles
+      const e=[w[0]-deg(A.pan), w[1]-deg(A.tilt)]; trk.err=e;
+      const dz=num('dead'), kp=num('kp'), vm=num('vmax')*0.8;
+      for(let k=0;k<2;k++){ const a=Math.abs(e[k]); if(TR.mv[k]){ if(a<dz*0.35) TR.mv[k]=false; } else if(a>dz) TR.mv[k]=true;
+        const want=TR.mv[k]?Math.max(-vm,Math.min(vm,e[k]*kp)):0; TR.v[k]+=(want-TR.v[k])*Math.min(1,dt*12); }
+      const sp=Math.hypot(TR.v[0],TR.v[1]);
+      stream(TR.v[0],TR.v[1]); }
+    else if(++trk.lost===8){ TR.v=[0,0]; TR.mv=[false,false]; TR.w=null; TR.wv=[0,0]; rt(0x85); }
+  } else { TR.v=[0,0]; TR.mv=[false,false]; TR.w=null; TR.wv=[0,0]; }
+}
+let vBusy=false;
+async function visionLoop(){ if(!vBusy){ vBusy=true; try{ await visionStep(); }finally{ vBusy=false; } } }
+setInterval(visionLoop,40);
+
+/* ---------- zoom ring ---------- */
+const A0=135, SW=270;                                   // ring starts bottom-left, sweeps 270° clockwise
+function drawRing(){ const el=$('zring'); if(!el) return; const t=Math.log(ZM.z)/Math.log(ZM.max), R=54, pt=a=>[Math.cos(a*D2R)*R,Math.sin(a*D2R)*R];
+  const arcP=(a0,a1)=>{const p=pt(a0),q=pt(a1);return `M${p[0].toFixed(2)} ${p[1].toFixed(2)} A${R} ${R} 0 ${a1-a0>180?1:0} 1 ${q[0].toFixed(2)} ${q[1].toFixed(2)}`;};
+  let h=`<circle r="66" fill="rgba(6,9,12,.45)"/><path d="${arcP(A0,A0+SW)}" fill="none" stroke="rgba(217,241,252,.28)" stroke-width="1"/>`;
+  for(let k=0;k<=20;k++){ const a=(A0+SW*k/20)*D2R, big=k%5===0, r1=R+3, r2=R+(big?10:6); h+=`<line x1="${Math.cos(a)*r1}" y1="${Math.sin(a)*r1}" x2="${Math.cos(a)*r2}" y2="${Math.sin(a)*r2}" stroke="rgba(217,241,252,${big?.8:.35})" stroke-width="1"/>`; }
+  if(t>0.002) h+=`<path d="${arcP(A0,A0+SW*t)}" fill="none" stroke="#d9f1fc" stroke-width="2.5"/>`;
+  const k=pt(A0+SW*t); h+=`<circle cx="${k[0]}" cy="${k[1]}" r="5.5" fill="#ff7d33"/>`;
+  h+=`<text y="-4" text-anchor="middle" fill="#d9f1fc" font-family="Helvetica Neue,Helvetica,Arial" font-weight="200" font-size="25">${ZM.z.toFixed(1)}×</text>`;
+  h+=`<text y="14" text-anchor="middle" fill="rgba(217,241,252,.55)" font-family="Helvetica Neue,Helvetica,Arial" font-size="7.5" letter-spacing="2.4">${ZM.real?'LENS ZOOM':'SCREEN ZOOM'}</text>`;
+  h+=`<text y="27" text-anchor="middle" fill="rgba(217,241,252,.55)" font-family="Helvetica Neue,Helvetica,Arial" font-size="8.5">${fovView().toFixed(0)}°</text>`;
+  el.innerHTML=h; }
+function ringSet(e){ const r=$('zring').getBoundingClientRect(); let a=Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))/D2R; a=((a-A0)%360+360)%360; if(a>SW) a=a>SW+(360-SW)/2?0:SW; setZoom(Math.pow(ZM.max,a/SW)); }
+{ const el=$('zring'); let on=false; el.addEventListener('pointerdown',e=>{ e.stopPropagation(); const r=el.getBoundingClientRect(); if(Math.hypot(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2))<r.width*0.2){ setZoom(1); return; } on=true;el.setPointerCapture(e.pointerId);ringSet(e);}); el.addEventListener('pointermove',e=>{if(on)ringSet(e);}); el.addEventListener('pointerup',()=>{on=false;}); }
+$('hud').addEventListener('wheel',e=>{ if(!vid.srcObject) return; e.preventDefault(); setZoom(ZM.z*Math.exp(-e.deltaY*0.0015)); },{passive:false});
+$('fov').addEventListener('input',drawRing);
 
 /* ---------- picture: click to aim, drag to steer ---------- */
 let aim=null, joy=null; const hudEl=$('hud');
-function aimAt(e){ if(!(vid.srcObject&&vid.videoWidth)){log('Open a camera to aim by clicking');return;} if(!cfgOK()){log('Machine settings are not written yet — press Write to Arduino first','er');return;}
-  const r=hudEl.getBoundingClientRect(), s=Math.max(r.width/vid.videoWidth,r.height/vid.videoHeight), ppd=vid.videoWidth*s/(num('fov')||65);
+let aimT=0;
+function aimAt(e){ if(!(vid.srcObject&&vid.videoWidth)){log('Open a camera to aim by clicking');return;}
+  if(performance.now()-aimT<600) return; if(G.state!=='Idle'){log('Still moving — click again when it stops');return;} aimT=performance.now(); if(!cfgOK()){log('Machine settings are not written yet — press Write to Arduino first','er');return;}
+  const r=hudEl.getBoundingClientRect(), s=Math.max(r.width/vid.videoWidth,r.height/vid.videoHeight)*zDisp(), ppd=vid.videoWidth*s/fovFrame();
   let dx=(e.clientX-r.left-r.width/2)/ppd; const dy=-(e.clientY-r.top-r.height/2)/ppd; if($('mir').checked) dx=-dx;
   aim={x:e.clientX-r.left,y:e.clientY-r.top,t:performance.now()}; log(`Aim ${dx>=0?'+':''}${dx.toFixed(1)}° pan, ${dy>=0?'+':''}${dy.toFixed(1)}° tilt`); jogRel(dx,dy,num('vmax')*0.5); }
 hudEl.addEventListener('pointerdown',e=>{ if(!G.link||trk.on) return; hudEl.setPointerCapture(e.pointerId); const r=hudEl.getBoundingClientRect(); joy={x:e.clientX,y:e.clientY,cx:e.clientX,cy:e.clientY,ox:r.left,oy:r.top,drag:false}; });
@@ -288,13 +339,13 @@ function joyEnd(e){ if(!joy) return; const j=joy; joy=null; if(j.drag) rt(0x85);
 hudEl.addEventListener('pointerup',joyEnd); hudEl.addEventListener('pointercancel',()=>{ if(joy){joy=null; rt(0x85);} });
 const JOYR=150;
 setInterval(()=>{ if(!joy||!joy.drag||!G.link) return; let x=(joy.cx-joy.x)/JOYR, y=-(joy.cy-joy.y)/JOYR; const m=Math.hypot(x,y); if(m<0.05) return; const k=Math.min(1,m), vm=num('vmax')*0.8, sp=k*k*vm;
-  if(sp>0.3&&G.pend<3) jogRel(x/m*sp*0.1*1.4,y/m*sp*0.1*1.4,sp,true); },100);
+  stream(x/m*sp,y/m*sp); },40);
 addEventListener('blur',()=>{ if(joy){joy=null; rt(0x85);} });
 
 /* ---------- remember settings in this browser ---------- */
-const KEEP=['axPan','axTilt','invPan','invTilt','spd','vmax','acc','fov','mir','kp','dead','jv','lim'];
+const KEEP=['axPan','axTilt','invPan','invTilt','spd','vmax','acc','fov','mir','kp','dead','lat','jv','lim'];
 function saveCfg(){ try{ const o={}; KEEP.forEach(k=>{const el=$(k); o[k]=el.type==='checkbox'?el.checked:el.value;}); localStorage.setItem('sightline.cfg',JSON.stringify(o)); }catch(e){} }
-try{ const o=JSON.parse(localStorage.getItem('sightline.cfg')||'{}'); KEEP.forEach(k=>{ if(k in o){const el=$(k); if(el.type==='checkbox')el.checked=o[k]; else el.value=o[k];} }); vid.classList.toggle('mir',$('mir').checked); }catch(e){}
+try{ const o=JSON.parse(localStorage.getItem('sightline.cfg')||'{}'); KEEP.forEach(k=>{ if(k in o){const el=$(k); if(el.type==='checkbox')el.checked=o[k]; else el.value=o[k];} }); setZoom(1); }catch(e){}
 KEEP.forEach(k=>$(k).addEventListener('change',saveCfg));
 
 /* ---------- HUD ---------- */
@@ -305,9 +356,9 @@ function draw(){
   const W=r.width,H=r.height; cx.setTransform(dpr,0,0,dpr,0,0); cx.clearRect(0,0,W,H);
   const ICE='rgba(217,241,252,', OR='#ff7d33', F='"Helvetica Neue",Helvetica,Arial,sans-serif', D=Math.PI/180;
   const p=G.link?deg(A.pan):0, t=G.link?deg(A.tilt):0, live=!!G.link, hasVid=!!(vid.srcObject&&vid.videoWidth), now=(performance.now()-t0)/1000;
-  const mx=W/2, my=H/2, R=Math.min(W,H)*0.36, fovH=num('fov')||65;
+  const mx=W/2, my=H/2, R=Math.min(W,H)*0.36, fovH=fovFrame();
   // video geometry (object-fit: cover)
-  let s=1,vx=0,vy=0; if(hasVid){s=Math.max(W/vid.videoWidth,H/vid.videoHeight); vx=(W-vid.videoWidth*s)/2; vy=(H-vid.videoHeight*s)/2;}
+  let s=1,vx=0,vy=0; if(hasVid){s=Math.max(W/vid.videoWidth,H/vid.videoHeight)*zDisp(); vx=(W-vid.videoWidth*s)/2; vy=(H-vid.videoHeight*s)/2;}
   const ppd=hasVid?vid.videoWidth*s/fovH:R/32;
   if(!hasVid){ // dot field
     cx.fillStyle=ICE+'.10)'; for(let x=mx%28;x<W;x+=28) for(let y=my%28;y<H;y+=28) cx.fillRect(x-.5,y-.5,1,1); }
@@ -353,7 +404,7 @@ function draw(){
   const lab=(x,y,k,v,al)=>{cx.textAlign=al; cx.textBaseline='alphabetic'; cx.font='400 8.5px '+F; cx.fillStyle=ICE+'.5)'; cx.fillText(k.split('').join(' '),x,y); cx.font='200 22px '+F; cx.fillStyle=ICE+(live?'.95)':'.35)'); cx.fillText(v,x,y+24);};
   const fm=v=>live?(v>=0?'+':'−')+Math.abs(v).toFixed(2).padStart(6,'0')+'°':'— — —';
   lab(28,H-58,'PAN',fm(p),'left'); lab(170,H-58,'TILT',fm(t),'left');
-  lab(W-28,H-58,'FIELD OF VIEW',fovH.toFixed(0)+'°','right'); lab(W-28,40,'SOURCE',hasVid?`${vid.videoWidth} × ${vid.videoHeight}`:'NO VIDEO','right');
+  if(!hasVid) lab(W-28,H-58,'FIELD OF VIEW',fovH.toFixed(0)+'°','right'); lab(W-28,40,'SOURCE',hasVid?`${vid.videoWidth} × ${vid.videoHeight}`:'NO VIDEO','right');
   lab(28,40,'STATE',live?G.state.toUpperCase():'OFFLINE','left');
   if(!live){cx.textAlign='center';cx.font='400 9px '+F;cx.fillStyle=OR;cx.fillText('C O N N E C T   A R D U I N O   O R   S I M U L A T E',mx,my+R*1.22+26);}
   // side panel numbers and state

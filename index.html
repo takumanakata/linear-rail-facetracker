@@ -42,6 +42,10 @@ label.ck{display:flex;gap:8px;align-items:center;color:var(--dim);margin:6px 0;f
 main{position:relative;overflow:hidden;border:1px solid var(--ln);background:#000}
 video,canvas#hud{position:absolute;inset:0;width:100%;height:100%}
 canvas#hud{cursor:crosshair}
+.ov{position:absolute;left:0;right:0;bottom:22px;display:flex;justify-content:center;pointer-events:none;z-index:4}
+.ov button{pointer-events:auto;padding:11px 26px;font-size:10.5px;letter-spacing:.3em;border-color:var(--ln2);background:rgba(6,9,12,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:99px;corner-shape:round;display:flex;align-items:center;gap:12px}
+.ov button .dot{width:7px;height:7px;border-radius:50%;border:1px solid var(--ice)}
+.ov button.act{background:var(--or);border-color:var(--or);color:#160700;font-weight:500} .ov button.act .dot{background:#160700;border-color:#160700}
 video{object-fit:cover;opacity:.92} video.mir{transform:scaleX(-1)}
 .ax{padding:2px 0 12px;margin-bottom:6px}
 .ax .nm{display:flex;justify-content:space-between;color:var(--dim);font-size:9px;letter-spacing:.34em;text-transform:uppercase}
@@ -61,7 +65,7 @@ footer{grid-column:1/4;display:grid;grid-template-columns:1fr 300px;gap:12px}
 </head>
 <body>
 <header>
-  <b>SIGHTLINE</b><i>PAN · TILT · TRACK — 0.4</i>
+  <b>SIGHTLINE</b><i>PAN · TILT · TRACK — 0.4.1</i>
   <div class="st"><span id="tLink" class="tag">Offline</span><span id="tState" class="tag">—</span><span id="tTrk" class="tag">Track off</span></div>
 </header>
 
@@ -105,6 +109,7 @@ footer{grid-column:1/4;display:grid;grid-template-columns:1fr 300px;gap:12px}
 <main class="sq">
   <video id="vid" autoplay playsinline muted></video>
   <canvas id="hud"></canvas>
+  <div class="ov"><button id="bTrk2" hidden><span class="dot"></span><span id="bTrk2t">Track face</span></button></div>
 </main>
 
 <aside class="sq">
@@ -244,7 +249,7 @@ async function startCam(id){ try{ if(vid.srcObject)vid.srcObject.getTracks().for
     vid.srcObject=await navigator.mediaDevices.getUserMedia({video:id?{deviceId:{exact:id},width:{ideal:1280}}:{width:{ideal:1280}},audio:false});
     const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'), cur=vid.srcObject.getVideoTracks()[0].getSettings().deviceId;
     $('camSel').innerHTML=''; ds.forEach(d=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||'Camera';o.selected=d.deviceId===cur;$('camSel').appendChild(o);});
-    $('bTrk').disabled=false; $('trkMsg').textContent='Loading face detector…'; loadDetector();
+    $('bTrk').disabled=false; $('bTrk2').hidden=false; $('trkMsg').textContent='Loading face detector…'; loadDetector();
   }catch(e){log('Could not open camera: '+e.message,'er');} }
 $('bCam').onclick=()=>startCam(); $('bCamR').onclick=()=>startCam($('camSel').value||undefined);
 if(navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange',async()=>{ if(!vid.srcObject) return; const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'), cur=$('camSel').value; $('camSel').innerHTML=''; ds.forEach(d=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||'Camera';o.selected=d.deviceId===cur;$('camSel').appendChild(o);}); log('Camera list updated: '+ds.map(d=>d.label).join(' / ')); }); $('camSel').onchange=e=>startCam(e.target.value);
@@ -256,8 +261,8 @@ async function loadDetector(){ if(trk.det) { $('trkMsg').textContent='Face detec
     $('trkMsg').textContent='Face detector ready';
   }catch(e){ if('FaceDetector' in window){ const d=new FaceDetector({fastMode:true}); trk.det=async()=>(await d.detect(vid)).map(f=>({x:f.boundingBox.x,y:f.boundingBox.y,w:f.boundingBox.width,h:f.boundingBox.height})); $('trkMsg').textContent='Using the browser’s built-in face detector'; }
     else{ $('trkMsg').textContent='Face detector failed to load (needs internet)'; log('Face detector: '+e.message,'er'); } } }
-function toggleTrack(){ if(!trk.on&&!cfgOK()){log('Machine settings are not written yet — press Write to Arduino first','er');return;} trk.on=!trk.on; $('bTrk').textContent=trk.on?'Stop tracking':'Start tracking'; $('bTrk').classList.toggle('act',trk.on); $('tTrk').textContent=trk.on?'Tracking':'Track off'; $('tTrk').className='tag'+(trk.on?' on':''); if(!trk.on) rt(0x85); }
-$('bTrk').onclick=toggleTrack;
+function toggleTrack(){ if(!trk.on&&!cfgOK()){log('Machine settings are not written yet — press Write to Arduino first','er');return;} trk.on=!trk.on; $('bTrk').textContent=trk.on?'Stop tracking':'Start tracking'; $('bTrk').classList.toggle('act',trk.on); $('bTrk2t').textContent=trk.on?'Tracking — tap to stop':'Track face'; $('bTrk2').classList.toggle('act',trk.on); $('tTrk').textContent=trk.on?'Tracking':'Track off'; $('tTrk').className='tag'+(trk.on?' on':''); if(!trk.on) rt(0x85); }
+$('bTrk').onclick=toggleTrack; $('bTrk2').onclick=toggleTrack;
 async function visionLoop(){ const DT=0.1;
   if(trk.det&&vid.readyState>=2&&vid.videoWidth){ try{ const fs=await trk.det(performance.now()); fs.sort((a,b)=>b.w*b.h-a.w*a.h); trk.face=fs[0]||null; }catch(e){trk.face=null;} }
   if(trk.on&&G.link){

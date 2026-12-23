@@ -61,7 +61,7 @@ footer{grid-column:1/4;display:grid;grid-template-columns:1fr 300px;gap:12px}
 </head>
 <body>
 <header>
-  <b>SIGHTLINE</b><i>PAN · TILT · TRACK — 0.3.2</i>
+  <b>SIGHTLINE</b><i>PAN · TILT · TRACK — 0.4</i>
   <div class="st"><span id="tLink" class="tag">Offline</span><span id="tState" class="tag">—</span><span id="tTrk" class="tag">Track off</span></div>
 </header>
 
@@ -80,8 +80,13 @@ footer{grid-column:1/4;display:grid;grid-template-columns:1fr 300px;gap:12px}
   <div class="row"><label>Max speed °/s</label><input type="number" id="vmax" value="60" step="5"></div>
   <div class="row"><label>Accel °/s²</label><input type="number" id="acc" value="120" step="10"></div>
   <div class="row"><button id="bWrite" disabled>Write to Arduino</button></div>
-  <div class="hint" id="cur">Current: —</div>
-  <div class="hint">35.556 = 1/16 step, 17.778 = 1/8. Use “Pan 90°” to check that it really turns 90°.</div>
+  <div class="hint" id="cur">In Arduino: —</div>
+  <div class="hint">35.556 = 1/16 step, 17.778 = 1/8.</div>
+  <h2>Calibrate</h2>
+  <div class="row"><button id="bT10">Test: pan 10°</button></div>
+  <div class="row"><label>It really turned °</label><input type="number" id="meas" placeholder="10" step="1"></div>
+  <div class="row"><button id="bFix">Correct &amp; write</button></div>
+  <div class="hint">Press Test, read how far the head really turned, type it in, press Correct. Repeat until 10° is 10°.</div>
 
   <h2>Camera</h2>
   <div class="row"><button id="bCam">Open camera</button><button id="bCamR" title="Refresh the camera list">Rescan</button></div>
@@ -94,7 +99,7 @@ footer{grid-column:1/4;display:grid;grid-template-columns:1fr 300px;gap:12px}
   <div class="row"><label>Gain</label><input type="number" id="kp" value="1.5" step="0.1"></div>
   <div class="row"><label>Dead zone °</label><input type="number" id="dead" value="1.5" step="0.5"></div>
   <div class="hint" id="trkMsg">Open a camera first.</div>
-  <div class="hint">With tracking off, click anywhere on the picture to aim there.</div>
+  <div class="hint">With tracking off: click a point on the picture to centre it, or drag to steer.</div>
 </aside>
 
 <main class="sq">
@@ -112,16 +117,15 @@ footer{grid-column:1/4;display:grid;grid-template-columns:1fr 300px;gap:12px}
     <div class="row"><button id="z0T">Set zero</button><button id="g0T">Go to zero</button></div></div>
 
   <h2>Manual</h2>
-  <div class="seg" id="stepSeg"><button data-s="0.1">0.1°</button><button data-s="1" class="act">1°</button><button data-s="10">10°</button><button data-s="0">Hold</button></div>
+  <div class="seg" id="stepSeg"><button data-s="0" class="act">Smooth</button><button data-s="0.1">0.1°</button><button data-s="1">1°</button><button data-s="10">10°</button></div>
   <div class="pad">
     <span></span><button data-j="0,1">▲</button><span></span>
     <button data-j="-1,0">◀</button><button id="bHome0" title="Both to zero">◎</button><button data-j="1,0">▶</button>
     <span></span><button data-j="0,-1">▼</button><span></span>
   </div>
   <div class="row"><label>Jog speed °/s</label><input type="number" id="jv" value="20" step="5"></div>
-  <div class="row"><button id="t90">Pan 90°</button><button id="t90t">Tilt +30°</button></div>
   <label class="ck"><input type="checkbox" id="lim" checked>Keep inside limits</label>
-  <div class="hint">Pan ±170°, tilt −45° to +90°. Limits apply only after Set zero. Arrow keys also jog.</div>
+  <div class="hint">Smooth: moves while you hold an arrow (or arrow key). Or drag on the picture like a joystick — further = faster. Limits (pan ±170°, tilt −45° to +90°) apply only after Set zero.</div>
 </aside>
 
 <footer>
@@ -192,7 +196,7 @@ function send(line,quiet){ if(!G.link) return false; G.pend++; G.write(line+'\n'
 function rt(code){ if(G.link) G.write(String.fromCharCode(code)); }
 function pos(i){ return G.wpos? G.wpos[i] : G.mpos[i]-G.wco[i]; }
 function showSet(){ const a=AX.indexOf($('axPan').value), b=AX.indexOf($('axTilt').value), s=G.set;
-  $('cur').textContent=`Current: pan ${s[100+a]??'—'} steps/° · ${s[110+a]!=null?(s[110+a]/60).toFixed(0):'—'} °/s — tilt ${s[100+b]??'—'} · ${s[110+b]!=null?(s[110+b]/60).toFixed(0):'—'} °/s`; }
+  $('cur').style.color=cfgOK()?'':'#ff7d33'; $('cur').textContent=`In Arduino: pan ${s[100+a]??'—'} steps/° · ${s[110+a]!=null?(s[110+a]/60).toFixed(0):'—'} °/s — tilt ${s[100+b]??'—'} · ${s[110+b]!=null?(s[110+b]/60).toFixed(0):'—'} °/s`; }
 
 /* ---------- 軸（パン・チルト） ---------- */
 const A={pan:{sel:'axPan',inv:'invPan',zero:false,lo:-170,hi:170,v:'vP',z:'zP'},tilt:{sel:'axTilt',inv:'invTilt',zero:false,lo:-45,hi:90,v:'vT',z:'zT'}};
@@ -208,7 +212,7 @@ function setZero(a){ if(G.state!=='Idle'){log('Wait until it stops','er');return
 function stopAll(){ trk.on&&toggleTrack(); rt(0x85); held=null; log('■ STOP','er'); }
 
 /* 手動 */
-let step=1, held=null;
+let step=0, held=null;
 $('stepSeg').onclick=e=>{const b=e.target.closest('button'); if(!b)return; step=+b.dataset.s; [...$('stepSeg').children].forEach(x=>x.classList.toggle('act',x===b));};
 function press(dx,dy){ if(!G.link)return; if(step>0) jogRel(dx*step,dy*step,num('jv')); else{ held=[dx,dy]; jogRel(dx*400,dy*400,num('jv')); } }
 function release(){ if(held){held=null; rt(0x85);} }
@@ -220,14 +224,18 @@ addEventListener('blur',release);
 $('bStop').onclick=stopAll; $('bConn').onclick=()=>connect(false); $('bSim').onclick=()=>connect(true);
 $('bUnlock').onclick=()=>send('$X'); $('bHome0').onclick=()=>goZero([A.pan,A.tilt]);
 $('z0P').onclick=()=>setZero(A.pan); $('z0T').onclick=()=>setZero(A.tilt); $('g0P').onclick=()=>goZero([A.pan]); $('g0T').onclick=()=>goZero([A.tilt]);
-$('t90').onclick=()=>jogRel(90,0,num('jv')); $('t90t').onclick=()=>jogRel(0,30,num('jv'));
 $('axPan').onchange=$('axTilt').onchange=showSet;
 $('cmdIn').onkeydown=e=>{ if(e.key==='Enter'){send(e.target.value);e.target.value='';} e.stopPropagation(); };
+function cfgOK(){ for(const a of [A.pan,A.tilt]){ const v=G.set[100+idx(a)]; if(v==null||Math.abs(v-num('spd'))>0.01) return false; } return true; }
+function writeCfg(){ if(G.state!=='Idle'){log('Wait until it stops','er');return;}
+  const L=['$1=255','$20=0','$21=0','$22=0']; for(const a of [A.pan,A.tilt]){const i=idx(a); L.push(`$${100+i}=${num('spd')}`,`$${110+i}=${num('vmax')*60}`,`$${120+i}=${num('acc')}`);}
+  L.forEach((l,k)=>setTimeout(()=>send(l),k*120)); setTimeout(()=>send('$$'),L.length*120+200); }
 let armed=0; $('bWrite').onclick=()=>{ const b=$('bWrite');
   if(Date.now()-armed>4000){armed=Date.now(); b.textContent='Press again to write'; setTimeout(()=>{b.textContent='Write to Arduino';},4000); return;}
-  armed=0; b.textContent='Write to Arduino'; if(G.state!=='Idle'){log('Wait until it stops','er');return;}
-  const L=['$1=255','$20=0','$21=0','$22=0']; for(const a of [A.pan,A.tilt]){const i=idx(a); L.push(`$${100+i}=${num('spd')}`,`$${110+i}=${num('vmax')*60}`,`$${120+i}=${num('acc')}`);}
-  L.forEach((l,k)=>setTimeout(()=>send(l),k*120)); setTimeout(()=>send('$$'),L.length*120+200); };
+  armed=0; b.textContent='Write to Arduino'; writeCfg(); };
+$('bT10').onclick=()=>{ if(!cfgOK()){log('Write to Arduino first, then test','er');return;} jogRel(10,0,Math.min(10,num('jv'))); log('Test: commanded pan 10°. How far did it really turn?'); };
+$('bFix').onclick=()=>{ const m=Math.abs(num('meas')), cur=G.set[100+idx(A.pan)]; if(!m||!cur){log('Type the angle it really turned','er');return;}
+  const nv=cur*10/m; $('spd').value=nv.toFixed(3); saveCfg(); log(`Steps/degree ${cur} → ${nv.toFixed(3)}`); $('meas').value=''; writeCfg(); };
 
 /* ---------- カメラと顔 ---------- */
 const vid=$('vid'), trk={on:false,det:null,face:null,last:0,lost:0};
@@ -248,7 +256,7 @@ async function loadDetector(){ if(trk.det) { $('trkMsg').textContent='Face detec
     $('trkMsg').textContent='Face detector ready';
   }catch(e){ if('FaceDetector' in window){ const d=new FaceDetector({fastMode:true}); trk.det=async()=>(await d.detect(vid)).map(f=>({x:f.boundingBox.x,y:f.boundingBox.y,w:f.boundingBox.width,h:f.boundingBox.height})); $('trkMsg').textContent='Using the browser’s built-in face detector'; }
     else{ $('trkMsg').textContent='Face detector failed to load (needs internet)'; log('Face detector: '+e.message,'er'); } } }
-function toggleTrack(){ trk.on=!trk.on; $('bTrk').textContent=trk.on?'Stop tracking':'Start tracking'; $('bTrk').classList.toggle('act',trk.on); $('tTrk').textContent=trk.on?'Tracking':'Track off'; $('tTrk').className='tag'+(trk.on?' on':''); if(!trk.on) rt(0x85); }
+function toggleTrack(){ if(!trk.on&&!cfgOK()){log('Machine settings are not written yet — press Write to Arduino first','er');return;} trk.on=!trk.on; $('bTrk').textContent=trk.on?'Stop tracking':'Start tracking'; $('bTrk').classList.toggle('act',trk.on); $('tTrk').textContent=trk.on?'Tracking':'Track off'; $('tTrk').className='tag'+(trk.on?' on':''); if(!trk.on) rt(0x85); }
 $('bTrk').onclick=toggleTrack;
 async function visionLoop(){ const DT=0.1;
   if(trk.det&&vid.readyState>=2&&vid.videoWidth){ try{ const fs=await trk.det(performance.now()); fs.sort((a,b)=>b.w*b.h-a.w*a.h); trk.face=fs[0]||null; }catch(e){trk.face=null;} }
@@ -263,12 +271,20 @@ async function visionLoop(){ const DT=0.1;
   setTimeout(visionLoop,DT*1000); }
 visionLoop();
 
-/* ---------- click the picture to aim ---------- */
-let aim=null;
-$('hud').addEventListener('click',e=>{ if(!G.link||trk.on||!(vid.srcObject&&vid.videoWidth)) return;
-  const r=hud.getBoundingClientRect(), s=Math.max(r.width/vid.videoWidth,r.height/vid.videoHeight), ppd=vid.videoWidth*s/(num('fov')||65);
+/* ---------- picture: click to aim, drag to steer ---------- */
+let aim=null, joy=null; const hudEl=$('hud');
+function aimAt(e){ if(!(vid.srcObject&&vid.videoWidth)){log('Open a camera to aim by clicking');return;} if(!cfgOK()){log('Machine settings are not written yet — press Write to Arduino first','er');return;}
+  const r=hudEl.getBoundingClientRect(), s=Math.max(r.width/vid.videoWidth,r.height/vid.videoHeight), ppd=vid.videoWidth*s/(num('fov')||65);
   let dx=(e.clientX-r.left-r.width/2)/ppd; const dy=-(e.clientY-r.top-r.height/2)/ppd; if($('mir').checked) dx=-dx;
-  aim={x:e.clientX-r.left,y:e.clientY-r.top,t:performance.now()}; log(`Aim ${dx>=0?'+':''}${dx.toFixed(1)}° pan, ${dy>=0?'+':''}${dy.toFixed(1)}° tilt`); jogRel(dx,dy,num('jv')); });
+  aim={x:e.clientX-r.left,y:e.clientY-r.top,t:performance.now()}; log(`Aim ${dx>=0?'+':''}${dx.toFixed(1)}° pan, ${dy>=0?'+':''}${dy.toFixed(1)}° tilt`); jogRel(dx,dy,num('vmax')*0.5); }
+hudEl.addEventListener('pointerdown',e=>{ if(!G.link||trk.on) return; hudEl.setPointerCapture(e.pointerId); const r=hudEl.getBoundingClientRect(); joy={x:e.clientX,y:e.clientY,cx:e.clientX,cy:e.clientY,ox:r.left,oy:r.top,drag:false}; });
+hudEl.addEventListener('pointermove',e=>{ if(!joy) return; joy.cx=e.clientX; joy.cy=e.clientY; if(Math.hypot(joy.cx-joy.x,joy.cy-joy.y)>8) joy.drag=true; });
+function joyEnd(e){ if(!joy) return; const j=joy; joy=null; if(j.drag) rt(0x85); else aimAt(e); }
+hudEl.addEventListener('pointerup',joyEnd); hudEl.addEventListener('pointercancel',()=>{ if(joy){joy=null; rt(0x85);} });
+const JOYR=150;
+setInterval(()=>{ if(!joy||!joy.drag||!G.link) return; let x=(joy.cx-joy.x)/JOYR, y=-(joy.cy-joy.y)/JOYR; const m=Math.hypot(x,y); if(m<0.05) return; const k=Math.min(1,m), vm=num('vmax')*0.8, sp=k*k*vm;
+  if(sp>0.3&&G.pend<3) jogRel(x/m*sp*0.1*1.4,y/m*sp*0.1*1.4,sp,true); },100);
+addEventListener('blur',()=>{ if(joy){joy=null; rt(0x85);} });
 
 /* ---------- remember settings in this browser ---------- */
 const KEEP=['axPan','axTilt','invPan','invTilt','spd','vmax','acc','fov','mir','kp','dead','jv','lim'];
@@ -325,6 +341,9 @@ function draw(){
     cx.font='400 9px '+F; cx.textAlign='left'; cx.textBaseline='alphabetic'; cx.fillText(trk.on?'T A R G E T   L O C K':'F A C E',fx+fr+14,fy-4);
     if(trk.err){cx.fillStyle='rgba(255,125,51,.8)'; cx.font='300 10px '+F; cx.fillText(`${trk.err[0]>=0?'+':''}${trk.err[0].toFixed(1)}°  ${trk.err[1]>=0?'+':''}${trk.err[1].toFixed(1)}°`,fx+fr+14,fy+10);} }
   if(aim&&performance.now()-aim.t<1500){ const k=1-(performance.now()-aim.t)/1500; cx.strokeStyle=`rgba(255,125,51,${k})`; arc(aim.x,aim.y,10+(1-k)*14,0,7); cx.beginPath(); cx.moveTo(aim.x,aim.y); cx.lineTo(mx,my); cx.stroke(); }
+  if(joy&&joy.drag){ const jx=joy.x-joy.ox, jy=joy.y-joy.oy; let dx=joy.cx-joy.x, dy=joy.cy-joy.y; const m=Math.hypot(dx,dy); if(m>JOYR){dx*=JOYR/m;dy*=JOYR/m;}
+    cx.strokeStyle='rgba(255,125,51,.35)'; arc(jx,jy,JOYR,0,7); cx.strokeStyle=OR; arc(jx,jy,6,0,7); cx.beginPath(); cx.moveTo(jx,jy); cx.lineTo(jx+dx,jy+dy); cx.stroke(); cx.fillStyle=OR; cx.beginPath(); cx.arc(jx+dx,jy+dy,5,0,7); cx.fill(); }
+  if(live&&!cfgOK()){ cx.textAlign='center'; cx.font='500 10px '+F; cx.fillStyle=OR; cx.fillText('M A C H I N E   S E T T I N G S   N O T   W R I T T E N   —   A N G L E S   A R E   N O T   R E A L',mx,my-R*1.22-18); }
   // corner readouts
   const lab=(x,y,k,v,al)=>{cx.textAlign=al; cx.textBaseline='alphabetic'; cx.font='400 8.5px '+F; cx.fillStyle=ICE+'.5)'; cx.fillText(k.split('').join(' '),x,y); cx.font='200 22px '+F; cx.fillStyle=ICE+(live?'.95)':'.35)'); cx.fillText(v,x,y+24);};
   const fm=v=>live?(v>=0?'+':'−')+Math.abs(v).toFixed(2).padStart(6,'0')+'°':'— — —';

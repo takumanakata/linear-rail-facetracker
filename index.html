@@ -41,6 +41,7 @@ input[type=checkbox]:checked{background:var(--ice);box-shadow:inset 0 0 0 3px va
 label.ck{display:flex;gap:8px;align-items:center;color:var(--dim);margin:6px 0;font-size:10.5px;letter-spacing:.06em}
 main{position:relative;overflow:hidden;border:1px solid var(--ln);background:#000}
 video,canvas#hud{position:absolute;inset:0;width:100%;height:100%}
+canvas#hud{cursor:crosshair}
 video{object-fit:cover;opacity:.92} video.mir{transform:scaleX(-1)}
 .ax{padding:2px 0 12px;margin-bottom:6px}
 .ax .nm{display:flex;justify-content:space-between;color:var(--dim);font-size:9px;letter-spacing:.34em;text-transform:uppercase}
@@ -60,7 +61,7 @@ footer{grid-column:1/4;display:grid;grid-template-columns:1fr 300px;gap:12px}
 </head>
 <body>
 <header>
-  <b>SIGHTLINE</b><i>PAN · TILT · TRACK — 0.3</i>
+  <b>SIGHTLINE</b><i>PAN · TILT · TRACK — 0.3.1</i>
   <div class="st"><span id="tLink" class="tag">Offline</span><span id="tState" class="tag">—</span><span id="tTrk" class="tag">Track off</span></div>
 </header>
 
@@ -70,8 +71,8 @@ footer{grid-column:1/4;display:grid;grid-template-columns:1fr 300px;gap:12px}
   <div class="row"><button id="bSim">Simulate</button><button id="bUnlock" disabled>Unlock</button></div>
 
   <h2>Axes</h2>
-  <div class="row"><label>Pan</label><select id="axPan" style="width:64px"><option>X<option selected>Y<option>Z</select><label class="ck"><input type="checkbox" id="invPan">Invert</label></div>
-  <div class="row"><label>Tilt</label><select id="axTilt" style="width:64px"><option>X<option>Y<option selected>Z</select><label class="ck"><input type="checkbox" id="invTilt">Invert</label></div>
+  <div class="row"><label>Pan</label><select id="axPan" style="width:64px"><option>X<option>Y<option selected>Z</select><label class="ck"><input type="checkbox" id="invPan">Invert</label></div>
+  <div class="row"><label>Tilt</label><select id="axTilt" style="width:64px"><option>X<option selected>Y<option>Z</select><label class="ck"><input type="checkbox" id="invTilt">Invert</label></div>
   <div class="hint">Right arrow should turn the camera right, up arrow should raise it. If not, tick Invert.</div>
 
   <h2>Machine</h2>
@@ -93,6 +94,7 @@ footer{grid-column:1/4;display:grid;grid-template-columns:1fr 300px;gap:12px}
   <div class="row"><label>Gain</label><input type="number" id="kp" value="1.5" step="0.1"></div>
   <div class="row"><label>Dead zone °</label><input type="number" id="dead" value="1.5" step="0.5"></div>
   <div class="hint" id="trkMsg">Open a camera first.</div>
+  <div class="hint">With tracking off, click anywhere on the picture to aim there.</div>
 </aside>
 
 <main class="sq">
@@ -260,6 +262,19 @@ async function visionLoop(){ const DT=0.1;
   setTimeout(visionLoop,DT*1000); }
 visionLoop();
 
+/* ---------- click the picture to aim ---------- */
+let aim=null;
+$('hud').addEventListener('click',e=>{ if(!G.link||trk.on||!(vid.srcObject&&vid.videoWidth)) return;
+  const r=hud.getBoundingClientRect(), s=Math.max(r.width/vid.videoWidth,r.height/vid.videoHeight), ppd=vid.videoWidth*s/(num('fov')||65);
+  let dx=(e.clientX-r.left-r.width/2)/ppd; const dy=-(e.clientY-r.top-r.height/2)/ppd; if($('mir').checked) dx=-dx;
+  aim={x:e.clientX-r.left,y:e.clientY-r.top,t:performance.now()}; log(`Aim ${dx>=0?'+':''}${dx.toFixed(1)}° pan, ${dy>=0?'+':''}${dy.toFixed(1)}° tilt`); jogRel(dx,dy,num('jv')); });
+
+/* ---------- remember settings in this browser ---------- */
+const KEEP=['axPan','axTilt','invPan','invTilt','spd','vmax','acc','fov','mir','kp','dead','jv','lim'];
+function saveCfg(){ try{ const o={}; KEEP.forEach(k=>{const el=$(k); o[k]=el.type==='checkbox'?el.checked:el.value;}); localStorage.setItem('sightline.cfg',JSON.stringify(o)); }catch(e){} }
+try{ const o=JSON.parse(localStorage.getItem('sightline.cfg')||'{}'); KEEP.forEach(k=>{ if(k in o){const el=$(k); if(el.type==='checkbox')el.checked=o[k]; else el.value=o[k];} }); vid.classList.toggle('mir',$('mir').checked); }catch(e){}
+KEEP.forEach(k=>$(k).addEventListener('change',saveCfg));
+
 /* ---------- HUD ---------- */
 const hud=$('hud'), cx=hud.getContext('2d'); let t0=performance.now();
 function arc(x,y,r,a0,a1){cx.beginPath();cx.arc(x,y,r,a0,a1);cx.stroke();}
@@ -308,6 +323,7 @@ function draw(){
     cx.strokeStyle='rgba(255,125,51,.5)'; arc(fx,fy,fr+7,0,7); cx.fillStyle=OR; cx.beginPath(); cx.arc(fx,fy,2,0,7); cx.fill();
     cx.font='400 9px '+F; cx.textAlign='left'; cx.textBaseline='alphabetic'; cx.fillText(trk.on?'T A R G E T   L O C K':'F A C E',fx+fr+14,fy-4);
     if(trk.err){cx.fillStyle='rgba(255,125,51,.8)'; cx.font='300 10px '+F; cx.fillText(`${trk.err[0]>=0?'+':''}${trk.err[0].toFixed(1)}°  ${trk.err[1]>=0?'+':''}${trk.err[1].toFixed(1)}°`,fx+fr+14,fy+10);} }
+  if(aim&&performance.now()-aim.t<1500){ const k=1-(performance.now()-aim.t)/1500; cx.strokeStyle=`rgba(255,125,51,${k})`; arc(aim.x,aim.y,10+(1-k)*14,0,7); cx.beginPath(); cx.moveTo(aim.x,aim.y); cx.lineTo(mx,my); cx.stroke(); }
   // corner readouts
   const lab=(x,y,k,v,al)=>{cx.textAlign=al; cx.textBaseline='alphabetic'; cx.font='400 8.5px '+F; cx.fillStyle=ICE+'.5)'; cx.fillText(k.split('').join(' '),x,y); cx.font='200 22px '+F; cx.fillStyle=ICE+(live?'.95)':'.35)'); cx.fillText(v,x,y+24);};
   const fm=v=>live?(v>=0?'+':'−')+Math.abs(v).toFixed(2).padStart(6,'0')+'°':'— — —';

@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sightline</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#06080b;--ln:rgba(214,236,248,.16);--ln2:rgba(214,236,248,.34);--dim:rgba(214,236,248,.52);--ice:#d9f1fc;--or:#ff7d33;
+  --f:"Helvetica Neue",Helvetica,"SF Pro Display","Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ice);font:300 12px/1.5 var(--f);-webkit-font-smoothing:antialiased}
+body{display:grid;grid-template-columns:264px 1fr 300px;grid-template-rows:44px 1fr 96px;gap:12px;padding:12px;
+  background:radial-gradient(1200px 700px at 50% 45%,#0d141b 0,#06080b 70%),var(--bg)}
+.sq{border-radius:20px} @supports (corner-shape:squircle){.sq{border-radius:34px;corner-shape:squircle}}
+.sqs{border-radius:10px} @supports (corner-shape:squircle){.sqs{border-radius:16px;corner-shape:squircle}}
+header,aside,main,footer{min-width:0;min-height:0}
+header{grid-column:1/4;display:flex;align-items:center;gap:18px;padding:0 8px}
+header b{font-weight:200;font-size:19px;letter-spacing:.42em}
+header i{font-style:normal;color:var(--dim);font-size:9.5px;letter-spacing:.3em}
+header .st{margin-left:auto;display:flex;gap:8px;align-items:center}
+.tag{border:1px solid var(--ln);padding:3px 12px;color:var(--dim);font-size:9.5px;letter-spacing:.24em;text-transform:uppercase;border-radius:99px}
+.tag.on{border-color:var(--ln2);color:var(--ice)} .tag.on::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--ice);margin-right:8px;vertical-align:1px}
+.tag.warn{border-color:var(--or);color:var(--or)} .tag.warn::before{content:"";display:inline-block;width:5px;height:5px;background:var(--or);margin-right:8px;vertical-align:1px;transform:rotate(45deg)}
+aside{padding:16px;overflow:auto;border:1px solid var(--ln);background:rgba(10,15,20,.55);scrollbar-width:none}
+h2{font-size:9px;font-weight:400;color:var(--dim);letter-spacing:.34em;text-transform:uppercase;margin:20px 0 9px;display:flex;align-items:center;gap:10px}
+h2::after{content:"";flex:1;height:1px;background:var(--ln)} h2:first-child{margin-top:0}
+button,select,input{font:300 11px var(--f);color:var(--ice);background:transparent;border:1px solid var(--ln);padding:7px 10px;letter-spacing:.14em;border-radius:10px;outline:none}
+@supports (corner-shape:squircle){button,select,input{border-radius:16px;corner-shape:squircle}}
+button{cursor:pointer;touch-action:none;user-select:none;text-transform:uppercase;font-size:9.5px;letter-spacing:.2em;transition:border-color .15s,background .15s}
+button:hover{border-color:var(--ice)} button:active{background:rgba(214,236,248,.14)}
+button:disabled{opacity:.3;cursor:default;border-color:var(--ln)}
+button.pri{border-color:var(--ln2)} button.act{background:var(--ice);color:#071017;border-color:var(--ice);font-weight:400}
+button.stop{background:var(--or);color:#160700;border-color:var(--or);font-weight:500;width:100%;padding:16px;font-size:12px;letter-spacing:.5em}
+button.stop:hover{filter:brightness(1.12)}
+aside{position:relative} button.stop{position:sticky;top:0;z-index:3;box-shadow:0 0 0 16px rgba(9,13,18,.96)}
+select option{background:#0b1117;color:var(--ice)}
+input[type=number]{width:78px;text-align:right;font-variant-numeric:tabular-nums;letter-spacing:.04em;font-size:12px} select{width:100%}
+input[type=checkbox]{appearance:none;width:13px;height:13px;padding:0;border-radius:50%;border:1px solid var(--ln2);vertical-align:-2px;cursor:pointer;corner-shape:round}
+input[type=checkbox]:checked{background:var(--ice);box-shadow:inset 0 0 0 3px var(--bg)}
+.row{display:flex;gap:8px;align-items:center;margin:6px 0} .row>label{flex:1;color:var(--dim);font-size:10.5px;letter-spacing:.08em} .row>button{flex:1}
+label.ck{display:flex;gap:8px;align-items:center;color:var(--dim);margin:6px 0;font-size:10.5px;letter-spacing:.06em}
+main{position:relative;overflow:hidden;border:1px solid var(--ln);background:#000}
+video,canvas#hud{position:absolute;inset:0;width:100%;height:100%}
+video{object-fit:cover;opacity:.92} video.mir{transform:scaleX(-1)}
+.ax{padding:2px 0 12px;margin-bottom:6px}
+.ax .nm{display:flex;justify-content:space-between;color:var(--dim);font-size:9px;letter-spacing:.34em;text-transform:uppercase}
+.ax .val{font-size:54px;font-weight:100;text-align:right;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.ax .val small{font-size:15px;color:var(--dim);font-weight:300;margin-left:2px}
+.ax .z{color:var(--or)} .ax .z.ok{color:var(--ice)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+.pad button{padding:13px 0;font-size:11px;letter-spacing:0}
+.seg{display:flex;gap:6px} .seg button{flex:1;padding:6px 0;letter-spacing:.1em}
+footer{grid-column:1/4;display:grid;grid-template-columns:1fr 300px;gap:12px}
+#log{margin:0;padding:10px 16px;overflow:auto;color:var(--dim);white-space:pre-wrap;font:300 10.5px/1.6 ui-monospace,"SF Mono",Menlo,monospace;border:1px solid var(--ln);background:rgba(10,15,20,.55);scrollbar-width:none}
+#log .tx{color:var(--ice)} #log .er{color:var(--or)}
+#cmd{padding:12px 16px;display:flex;flex-direction:column;gap:6px;border:1px solid var(--ln);background:rgba(10,15,20,.55)}
+#cmd input{width:100%;font-family:ui-monospace,"SF Mono",Menlo,monospace;text-align:left}
+.hint{color:var(--dim);font-size:10px;line-height:1.6;letter-spacing:.03em;opacity:.8}
+</style>
+</head>
+<body>
+<header>
+  <b>SIGHTLINE</b><i>PAN · TILT · TRACK — 0.3</i>
+  <div class="st"><span id="tLink" class="tag">Offline</span><span id="tState" class="tag">—</span><span id="tTrk" class="tag">Track off</span></div>
+</header>
+
+<aside class="sq">
+  <h2>Link</h2>
+  <div class="row"><button id="bConn" class="pri">Connect Arduino</button></div>
+  <div class="row"><button id="bSim">Simulate</button><button id="bUnlock" disabled>Unlock</button></div>
+
+  <h2>Axes</h2>
+  <div class="row"><label>Pan</label><select id="axPan" style="width:64px"><option>X<option selected>Y<option>Z</select><label class="ck"><input type="checkbox" id="invPan">Invert</label></div>
+  <div class="row"><label>Tilt</label><select id="axTilt" style="width:64px"><option>X<option>Y<option selected>Z</select><label class="ck"><input type="checkbox" id="invTilt">Invert</label></div>
+  <div class="hint">Right arrow should turn the camera right, up arrow should raise it. If not, tick Invert.</div>
+
+  <h2>Machine</h2>
+  <div class="row"><label>Steps / degree</label><input type="number" id="spd" value="35.556" step="0.001"></div>
+  <div class="row"><label>Max speed °/s</label><input type="number" id="vmax" value="60" step="5"></div>
+  <div class="row"><label>Accel °/s²</label><input type="number" id="acc" value="120" step="10"></div>
+  <div class="row"><button id="bWrite" disabled>Write to Arduino</button></div>
+  <div class="hint" id="cur">Current: —</div>
+  <div class="hint">35.556 = 1/16 step, 17.778 = 1/8. Use “Pan 90°” to check that it really turns 90°.</div>
+
+  <h2>Camera</h2>
+  <div class="row"><button id="bCam">Open camera</button></div>
+  <select id="camSel"></select>
+  <div class="row"><label>Horizontal FOV °</label><input type="number" id="fov" value="65" step="1"></div>
+  <label class="ck"><input type="checkbox" id="mir">Mirror preview</label>
+
+  <h2>Face tracking</h2>
+  <div class="row"><button id="bTrk" disabled>Start tracking</button></div>
+  <div class="row"><label>Gain</label><input type="number" id="kp" value="1.5" step="0.1"></div>
+  <div class="row"><label>Dead zone °</label><input type="number" id="dead" value="1.5" step="0.5"></div>
+  <div class="hint" id="trkMsg">Open a camera first.</div>
+</aside>
+
+<main class="sq">
+  <video id="vid" autoplay playsinline muted></video>
+  <canvas id="hud"></canvas>
+</main>
+
+<aside class="sq">
+  <button class="stop" id="bStop">STOP</button>
+  <div class="hint" style="text-align:center;margin-top:6px">Space bar</div>
+  <h2>Attitude</h2>
+  <div class="ax"><div class="nm"><span>Pan</span><span id="zP" class="z">Zero not set</span></div><div class="val"><span id="vP">—</span><small>°</small></div>
+    <div class="row"><button id="z0P">Set zero</button><button id="g0P">Go to zero</button></div></div>
+  <div class="ax"><div class="nm"><span>Tilt</span><span id="zT" class="z">Zero not set</span></div><div class="val"><span id="vT">—</span><small>°</small></div>
+    <div class="row"><button id="z0T">Set zero</button><button id="g0T">Go to zero</button></div></div>
+
+  <h2>Manual</h2>
+  <div class="seg" id="stepSeg"><button data-s="0.1">0.1°</button><button data-s="1" class="act">1°</button><button data-s="10">10°</button><button data-s="0">Hold</button></div>
+  <div class="pad">
+    <span></span><button data-j="0,1">▲</button><span></span>
+    <button data-j="-1,0">◀</button><button id="bHome0" title="Both to zero">◎</button><button data-j="1,0">▶</button>
+    <span></span><button data-j="0,-1">▼</button><span></span>
+  </div>
+  <div class="row"><label>Jog speed °/s</label><input type="number" id="jv" value="20" step="5"></div>
+  <div class="row"><button id="t90">Pan 90°</button><button id="t90t">Tilt +30°</button></div>
+  <label class="ck"><input type="checkbox" id="lim" checked>Keep inside limits</label>
+  <div class="hint">Pan ±170°, tilt −45° to +90°. Limits apply only after Set zero. Arrow keys also jog.</div>
+</aside>
+
+<footer>
+  <pre id="log" class="sq"></pre>
+  <div id="cmd" class="sq"><input id="cmdIn" placeholder="Send to GRBL  (e.g. $$)" disabled><div class="hint">Orange lines are errors or alarms.</div></div>
+</footer>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id), num=id=>parseFloat($(id).value)||0;
+const logEl=$('log');
+function log(s,c){const d=document.createElement('div'); if(c)d.className=c; d.textContent=s; logEl.appendChild(d); while(logEl.childNodes.length>300)logEl.firstChild.remove(); logEl.scrollTop=1e9;}
+
+/* ---------- 機械なしで試すための、にせの GRBL ---------- */
+class SimGrbl{
+  constructor(onData){this.on=onData;this.m=[0,0,0];this.wco=[0,0,0];this.q=[];this.cur=null;this.hold=false;this.set={100:80,101:35.556,102:35.556,110:6000,111:3600,112:3600,120:500,121:120,122:120};
+    this.t=setInterval(()=>this.tick(0.02),20); setTimeout(()=>this.on("\r\nGrbl 1.1h ['$' for help]\r\n"),50);}
+  tick(dt){ if(this.hold) return; if(!this.cur) this.cur=this.q.shift()||null; if(!this.cur) return;
+    const c=this.cur, d=c.to.map((v,i)=>v-this.m[i]), L=Math.hypot(...d), s=c.f/60*dt;
+    if(L<=s){this.m=c.to.slice();this.cur=null;} else this.m=this.m.map((v,i)=>v+d[i]/L*s);}
+  write(s){ for(const ch of s){ const k=ch.charCodeAt(0);
+      if(ch==='?'){const st=this.hold?'Hold:0':(this.cur||this.q.length)?(this.jog?'Jog':'Run'):'Idle'; this.on(`<${st}|MPos:${this.m.map(v=>v.toFixed(3))}|FS:0,0|WCO:${this.wco.map(v=>v.toFixed(3))}>\r\n`);}
+      else if(k===0x85){this.q=[];this.cur=null;} else if(ch==='!'){this.hold=true;} else if(ch==='~'){this.hold=false;}
+      else if(k===0x18){this.q=[];this.cur=null;this.hold=false;this.on("\r\nGrbl 1.1h ['$' for help]\r\n");}
+      else if(ch==='\n'){this.line(this.buf||'');this.buf='';} else this.buf=(this.buf||'')+ch; } }
+  line(l){ l=l.trim(); if(!l){return;} let m;
+    if(l==='$$'){for(const k in this.set)this.on(`$${k}=${this.set[k]}\r\n`);}
+    else if((m=l.match(/^\$(\d+)=([\d.]+)/))){this.set[m[1]]=+m[2];}
+    else if(l.startsWith('$J=')||/^G[01]\b/.test(l)){ this.jog=l.startsWith('$J='); const inc=/G91/.test(l), f=+(l.match(/F([\d.]+)/)||[0,600])[1];
+      const last=this.q.length?this.q[this.q.length-1].to:(this.cur?this.cur.to:this.m), to=last.slice();
+      'XYZ'.split('').forEach((a,i)=>{const mm=l.match(new RegExp(a+'(-?[\\d.]+)')); if(mm) to[i]=inc?last[i]+ +mm[1]:+mm[1]+this.wco[i];}); this.q.push({to,f}); }
+    else if((m=l.match(/^G10 L20 P1(.*)/))){'XYZ'.split('').forEach((a,i)=>{const mm=m[1].match(new RegExp(a+'(-?[\\d.]+)')); if(mm) this.wco[i]=this.m[i]- +mm[1];});}
+    this.on('ok\r\n'); }
+  close(){clearInterval(this.t);}
+}
+
+/* ---------- GRBL とのやりとり ---------- */
+const G={link:null,writer:null,port:null,sim:false,state:'—',mpos:[0,0,0],wco:[0,0,0],pend:0,set:{},rx:''};
+const AX='XYZ';
+async function connect(sim){
+  if(G.link) return;
+  try{
+    if(sim){ G.sim=true; G.link=new SimGrbl(onData); G.write=s=>G.link.write(s); }
+    else{ if(!('serial' in navigator)){log('This browser has no Web Serial. Open in Chrome or Edge.','er');return;}
+      const port=await navigator.serial.requestPort(); await port.open({baudRate:115200}); G.port=port; G.link=port;
+      const w=port.writable.getWriter(), enc=new TextEncoder(); G.write=s=>w.write(enc.encode(s)).catch(e=>log('Send error '+e,'er'));
+      (async()=>{const r=port.readable.pipeThrough(new TextDecoderStream()).getReader(); try{for(;;){const {value,done}=await r.read(); if(done)break; onData(value);}}catch(e){log('Disconnected: '+e,'er');} disconnected();})(); }
+    $('tLink').textContent=sim?'Simulator':'Linked'; $('tLink').className='tag '+(sim?'warn':'on');
+    ['bUnlock','bWrite','cmdIn'].forEach(i=>$(i).disabled=false); $('bConn').disabled=$('bSim').disabled=true;
+    G.poll=setInterval(()=>G.write('?'),120); setTimeout(()=>send('$$'),sim?200:2200);
+  }catch(e){log('Could not connect: '+e.message,'er');}
+}
+function disconnected(){clearInterval(G.poll);G.link=null;$('tLink').textContent='Offline';$('tLink').className='tag';$('bConn').disabled=$('bSim').disabled=false;}
+function onData(chunk){ G.rx+=chunk; let i; while((i=G.rx.indexOf('\n'))>=0){const l=G.rx.slice(0,i).trim(); G.rx=G.rx.slice(i+1); if(l) onLine(l);} }
+function onLine(l){
+  if(l[0]==='<'){ const p=l.slice(1,-1).split('|'); G.state=p[0];
+    for(const f of p){ if(f.startsWith('MPos:'))G.mpos=f.slice(5).split(',').map(Number); else if(f.startsWith('WPos:'))G.wpos=f.slice(5).split(',').map(Number); else if(f.startsWith('WCO:'))G.wco=f.slice(4).split(',').map(Number); }
+    return; }
+  if(l==='ok'){G.pend=Math.max(0,G.pend-1);return;}
+  if(l.startsWith('error')){G.pend=Math.max(0,G.pend-1);log(l+errHint(l),'er');return;}
+  if(l.startsWith('ALARM')){log(l+'  → press Unlock','er');return;}
+  let m; if((m=l.match(/^\$(\d+)=([\d.]+)/))){G.set[m[1]]=+m[2];showSet();return;}
+  if(l.startsWith('Grbl')){G.pend=0;}
+  log(l);
+}
+function errHint(l){const n=l.split(':')[1]; return ({'9':' (locked by alarm)','15':' (jog outside travel)','22':' (no feed rate)','8':' (not while moving)'})[n]||'';}
+function send(line,quiet){ if(!G.link) return false; G.pend++; G.write(line+'\n'); if(!quiet)log('> '+line,'tx'); return true; }
+function rt(code){ if(G.link) G.write(String.fromCharCode(code)); }
+function pos(i){ return G.wpos? G.wpos[i] : G.mpos[i]-G.wco[i]; }
+function showSet(){ const a=AX.indexOf($('axPan').value), b=AX.indexOf($('axTilt').value), s=G.set;
+  $('cur').textContent=`Current: pan ${s[100+a]??'—'} steps/° · ${s[110+a]!=null?(s[110+a]/60).toFixed(0):'—'} °/s — tilt ${s[100+b]??'—'} · ${s[110+b]!=null?(s[110+b]/60).toFixed(0):'—'} °/s`; }
+
+/* ---------- 軸（パン・チルト） ---------- */
+const A={pan:{sel:'axPan',inv:'invPan',zero:false,lo:-170,hi:170,v:'vP',z:'zP'},tilt:{sel:'axTilt',inv:'invTilt',zero:false,lo:-45,hi:90,v:'vT',z:'zT'}};
+const letter=a=>$(a.sel).value, sign=a=>$(a.inv).checked?-1:1, idx=a=>AX.indexOf(letter(a));
+const deg=a=>pos(idx(a))*sign(a);
+function clampDelta(a,d){ if(!$('lim').checked||!a.zero) return d; const p=deg(a); return Math.max(a.lo-p,Math.min(a.hi-p,d)); }
+function jogRel(dp,dt,v,quiet){ dp=clampDelta(A.pan,dp); dt=clampDelta(A.tilt,dt); if(Math.abs(dp)<1e-3&&Math.abs(dt)<1e-3) return;
+  if(letter(A.pan)===letter(A.tilt)){log('Pan and tilt are set to the same axis','er');return;}
+  let s='$J=G91 G21'; if(Math.abs(dp)>=1e-3)s+=` ${letter(A.pan)}${(dp*sign(A.pan)).toFixed(3)}`; if(Math.abs(dt)>=1e-3)s+=` ${letter(A.tilt)}${(dt*sign(A.tilt)).toFixed(3)}`;
+  send(s+` F${(v*60).toFixed(0)}`,quiet); }
+function goZero(list){ let s='$J=G90 G21'; for(const a of list) s+=` ${letter(a)}0`; send(s+` F${(num('jv')*60).toFixed(0)}`); }
+function setZero(a){ if(G.state!=='Idle'){log('Wait until it stops','er');return;} send(`G10 L20 P1 ${letter(a)}0`); a.zero=true; $(a.z).textContent='Zero set'; $(a.z).className='z ok'; }
+function stopAll(){ trk.on&&toggleTrack(); rt(0x85); held=null; log('■ STOP','er'); }
+
+/* 手動 */
+let step=1, held=null;
+$('stepSeg').onclick=e=>{const b=e.target.closest('button'); if(!b)return; step=+b.dataset.s; [...$('stepSeg').children].forEach(x=>x.classList.toggle('act',x===b));};
+function press(dx,dy){ if(!G.link)return; if(step>0) jogRel(dx*step,dy*step,num('jv')); else{ held=[dx,dy]; jogRel(dx*400,dy*400,num('jv')); } }
+function release(){ if(held){held=null; rt(0x85);} }
+document.querySelectorAll('[data-j]').forEach(b=>{const [x,y]=b.dataset.j.split(',').map(Number); b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);press(x,y);}; b.onpointerup=b.onpointercancel=release;});
+const KEY={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]};
+addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT'&&e.target.type!=='checkbox')return; if(e.code==='Space'){e.preventDefault();stopAll();return;} const k=KEY[e.key]; if(k&&!e.repeat){e.preventDefault();press(...k);} });
+addEventListener('keyup',e=>{ if(KEY[e.key]) release(); });
+addEventListener('blur',release);
+$('bStop').onclick=stopAll; $('bConn').onclick=()=>connect(false); $('bSim').onclick=()=>connect(true);
+$('bUnlock').onclick=()=>send('$X'); $('bHome0').onclick=()=>goZero([A.pan,A.tilt]);
+$('z0P').onclick=()=>setZero(A.pan); $('z0T').onclick=()=>setZero(A.tilt); $('g0P').onclick=()=>goZero([A.pan]); $('g0T').onclick=()=>goZero([A.tilt]);
+$('t90').onclick=()=>jogRel(90,0,num('jv')); $('t90t').onclick=()=>jogRel(0,30,num('jv'));
+$('axPan').onchange=$('axTilt').onchange=showSet;
+$('cmdIn').onkeydown=e=>{ if(e.key==='Enter'){send(e.target.value);e.target.value='';} e.stopPropagation(); };
+let armed=0; $('bWrite').onclick=()=>{ const b=$('bWrite');
+  if(Date.now()-armed>4000){armed=Date.now(); b.textContent='Press again to write'; setTimeout(()=>{b.textContent='Write to Arduino';},4000); return;}
+  armed=0; b.textContent='Write to Arduino'; if(G.state!=='Idle'){log('Wait until it stops','er');return;}
+  const L=['$1=255','$20=0','$21=0','$22=0']; for(const a of [A.pan,A.tilt]){const i=idx(a); L.push(`$${100+i}=${num('spd')}`,`$${110+i}=${num('vmax')*60}`,`$${120+i}=${num('acc')}`);}
+  L.forEach((l,k)=>setTimeout(()=>send(l),k*120)); setTimeout(()=>send('$$'),L.length*120+200); };
+
+/* ---------- カメラと顔 ---------- */
+const vid=$('vid'), trk={on:false,det:null,face:null,last:0,lost:0};
+$('mir').onchange=()=>vid.classList.toggle('mir',$('mir').checked);
+async function startCam(id){ try{ if(vid.srcObject)vid.srcObject.getTracks().forEach(t=>t.stop());
+    vid.srcObject=await navigator.mediaDevices.getUserMedia({video:id?{deviceId:{exact:id},width:{ideal:1280}}:{width:{ideal:1280}},audio:false});
+    const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'), cur=vid.srcObject.getVideoTracks()[0].getSettings().deviceId;
+    $('camSel').innerHTML=''; ds.forEach(d=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||'Camera';o.selected=d.deviceId===cur;$('camSel').appendChild(o);});
+    $('bTrk').disabled=false; $('trkMsg').textContent='Loading face detector…'; loadDetector();
+  }catch(e){log('Could not open camera: '+e.message,'er');} }
+$('bCam').onclick=()=>startCam(); $('camSel').onchange=e=>startCam(e.target.value);
+async function loadDetector(){ if(trk.det) { $('trkMsg').textContent='Face detector ready'; return; }
+  try{ const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0';
+    const v=await import(V+'/vision_bundle.mjs'), fs=await v.FilesetResolver.forVisionTasks(V+'/wasm');
+    const d=await v.FaceDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite'},runningMode:'VIDEO',minDetectionConfidence:0.5});
+    trk.det=async t=>d.detectForVideo(vid,t).detections.map(x=>({x:x.boundingBox.originX,y:x.boundingBox.originY,w:x.boundingBox.width,h:x.boundingBox.height}));
+    $('trkMsg').textContent='Face detector ready';
+  }catch(e){ if('FaceDetector' in window){ const d=new FaceDetector({fastMode:true}); trk.det=async()=>(await d.detect(vid)).map(f=>({x:f.boundingBox.x,y:f.boundingBox.y,w:f.boundingBox.width,h:f.boundingBox.height})); $('trkMsg').textContent='Using the browser’s built-in face detector'; }
+    else{ $('trkMsg').textContent='Face detector failed to load (needs internet)'; log('Face detector: '+e.message,'er'); } } }
+function toggleTrack(){ trk.on=!trk.on; $('bTrk').textContent=trk.on?'Stop tracking':'Start tracking'; $('bTrk').classList.toggle('act',trk.on); $('tTrk').textContent=trk.on?'Tracking':'Track off'; $('tTrk').className='tag'+(trk.on?' on':''); if(!trk.on) rt(0x85); }
+$('bTrk').onclick=toggleTrack;
+async function visionLoop(){ const DT=0.1;
+  if(trk.det&&vid.readyState>=2&&vid.videoWidth){ try{ const fs=await trk.det(performance.now()); fs.sort((a,b)=>b.w*b.h-a.w*a.h); trk.face=fs[0]||null; }catch(e){trk.face=null;} }
+  if(trk.on&&G.link){
+    if(trk.face){ trk.lost=0; const f=trk.face, W=vid.videoWidth, H=vid.videoHeight, fovH=num('fov'), fovV=fovH*H/W;
+      let ex=((f.x+f.w/2)/W-0.5)*fovH, ey=-((f.y+f.h*0.45)/H-0.5)*fovV; trk.err=[ex,ey];
+      const dz=num('dead'), kp=num('kp'), vm=num('vmax')*0.6; if(Math.abs(ex)<dz)ex=0; if(Math.abs(ey)<dz)ey=0;
+      const vp=Math.max(-vm,Math.min(vm,ex*kp)), vt=Math.max(-vm,Math.min(vm,ey*kp)), sp=Math.hypot(vp,vt);
+      if(sp>0.2&&G.pend<3) jogRel(vp*DT*1.4,vt*DT*1.4,sp,true); }
+    else if(++trk.lost===5){ rt(0x85); }
+  }
+  setTimeout(visionLoop,DT*1000); }
+visionLoop();
+
+/* ---------- HUD ---------- */
+const hud=$('hud'), cx=hud.getContext('2d'); let t0=performance.now();
+function arc(x,y,r,a0,a1){cx.beginPath();cx.arc(x,y,r,a0,a1);cx.stroke();}
+function draw(){
+  const r=hud.getBoundingClientRect(), dpr=devicePixelRatio||1; if(hud.width!==Math.round(r.width*dpr)||hud.height!==Math.round(r.height*dpr)){hud.width=Math.round(r.width*dpr);hud.height=Math.round(r.height*dpr);}
+  const W=r.width,H=r.height; cx.setTransform(dpr,0,0,dpr,0,0); cx.clearRect(0,0,W,H);
+  const ICE='rgba(217,241,252,', OR='#ff7d33', F='"Helvetica Neue",Helvetica,Arial,sans-serif', D=Math.PI/180;
+  const p=G.link?deg(A.pan):0, t=G.link?deg(A.tilt):0, live=!!G.link, hasVid=!!(vid.srcObject&&vid.videoWidth), now=(performance.now()-t0)/1000;
+  const mx=W/2, my=H/2, R=Math.min(W,H)*0.36, fovH=num('fov')||65;
+  // video geometry (object-fit: cover)
+  let s=1,vx=0,vy=0; if(hasVid){s=Math.max(W/vid.videoWidth,H/vid.videoHeight); vx=(W-vid.videoWidth*s)/2; vy=(H-vid.videoHeight*s)/2;}
+  const ppd=hasVid?vid.videoWidth*s/fovH:R/32;
+  if(!hasVid){ // dot field
+    cx.fillStyle=ICE+'.10)'; for(let x=mx%28;x<W;x+=28) for(let y=my%28;y<H;y+=28) cx.fillRect(x-.5,y-.5,1,1); }
+  else { const g=cx.createRadialGradient(mx,my,R*0.9,mx,my,Math.hypot(W,H)/2); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,.55)'); cx.fillStyle=g; cx.fillRect(0,0,W,H); }
+  cx.lineWidth=1; cx.lineCap='butt';
+  // outer rings
+  cx.strokeStyle=ICE+'.14)'; arc(mx,my,R*1.22,0,7);
+  cx.strokeStyle=ICE+'.30)'; arc(mx,my,R,0,7);
+  cx.strokeStyle=ICE+'.55)'; cx.lineWidth=2; for(let k=0;k<4;k++){const a=k*90*D+now*0.05; arc(mx,my,R*1.22,a+0.25,a+0.75);} cx.lineWidth=1;
+  cx.strokeStyle=ICE+'.22)'; cx.setLineDash([2,7]); arc(mx,my,R*1.11,0,7); cx.setLineDash([]);
+  // pan ring: ticks rotate with pan, pointer fixed at top
+  cx.save(); cx.translate(mx,my); cx.font='300 10px '+F; cx.textAlign='center'; cx.textBaseline='middle';
+  for(let a=-180;a<180;a+=2){ const th=(a-p-90)*D, big=a%30===0, mid=a%10===0; if(!mid&&Math.abs(((a-p+540)%360)-180)>50) continue;
+    const r0=R, r1=R-(big?14:mid?8:4); cx.strokeStyle=ICE+(big?'.9)':mid?'.5)':'.28)'); cx.beginPath(); cx.moveTo(Math.cos(th)*r0,Math.sin(th)*r0); cx.lineTo(Math.cos(th)*r1,Math.sin(th)*r1); cx.stroke();
+    if(big){ cx.fillStyle=ICE+'.75)'; cx.fillText(String(a),Math.cos(th)*(R-26),Math.sin(th)*(R-26)); } }
+  cx.restore();
+  cx.fillStyle=OR; cx.beginPath(); cx.moveTo(mx,my-R-4); cx.lineTo(mx-5,my-R-14); cx.lineTo(mx+5,my-R-14); cx.fill();
+  // horizon + pitch ladder, clipped to inner circle
+  cx.save(); cx.beginPath(); cx.arc(mx,my,R-40,0,7); cx.clip(); cx.font='300 9.5px '+F; cx.textBaseline='middle';
+  for(let a=-90;a<=90;a+=10){ const y=my+(t-a)*ppd; if(y<my-R||y>my+R) continue; const w=a===0?R:(a%30===0?46:24);
+    cx.strokeStyle=ICE+(a===0?'.85)':'.35)'); cx.beginPath(); cx.moveTo(mx-w,y); cx.lineTo(mx-34,y); cx.moveTo(mx+34,y); cx.lineTo(mx+w,y); cx.stroke();
+    if(a!==0&&a%30===0){cx.fillStyle=ICE+'.55)'; cx.textAlign='left'; cx.fillText((a>0?'+':'')+a,mx+w+6,y);} }
+  cx.restore();
+  // tilt scale on the right of the ring
+  cx.strokeStyle=ICE+'.3)'; arc(mx,my,R*1.11,-50*D,50*D);
+  for(let a=-45;a<=90;a+=15){ const th=-(a-t)*0.5*D; if(Math.abs(th)>50*D) continue; const r0=R*1.11,r1=r0+(a%45===0?9:5); cx.strokeStyle=ICE+'.6)'; cx.beginPath(); cx.moveTo(mx+Math.cos(th)*r0,my+Math.sin(th)*r0); cx.lineTo(mx+Math.cos(th)*r1,my+Math.sin(th)*r1); cx.stroke(); }
+  cx.fillStyle=OR; cx.beginPath(); cx.moveTo(mx+R*1.11-3,my); cx.lineTo(mx+R*1.11-12,my-4); cx.lineTo(mx+R*1.11-12,my+4); cx.fill();
+  // centre reticle
+  cx.strokeStyle=ICE+'.9)'; arc(mx,my,22,0,7); cx.beginPath(); cx.moveTo(mx-34,my); cx.lineTo(mx-10,my); cx.moveTo(mx+10,my); cx.lineTo(mx+34,my); cx.moveTo(mx,my-34); cx.lineTo(mx,my-10); cx.moveTo(mx,my+10); cx.lineTo(mx,my+34); cx.stroke();
+  cx.fillStyle=ICE+'.9)'; cx.beginPath(); cx.arc(mx,my,1.5,0,7); cx.fill();
+  // face target
+  if(hasVid&&trk.face){ const f=trk.face; let fx=vx+(f.x+f.w/2)*s; if($('mir').checked) fx=W-fx; const fy=vy+(f.y+f.h*0.45)*s, fr=Math.max(f.w,f.h)*s*0.62;
+    cx.strokeStyle='rgba(255,125,51,.35)'; cx.beginPath(); cx.moveTo(mx,my); cx.lineTo(fx,fy); cx.stroke();
+    cx.strokeStyle=OR; cx.lineWidth=trk.on?2:1; for(let k=0;k<4;k++){const a=k*90*D+(trk.on?now*0.9:0.35); arc(fx,fy,fr,a,a+(trk.on?1.05:0.7));} cx.lineWidth=1;
+    cx.strokeStyle='rgba(255,125,51,.5)'; arc(fx,fy,fr+7,0,7); cx.fillStyle=OR; cx.beginPath(); cx.arc(fx,fy,2,0,7); cx.fill();
+    cx.font='400 9px '+F; cx.textAlign='left'; cx.textBaseline='alphabetic'; cx.fillText(trk.on?'T A R G E T   L O C K':'F A C E',fx+fr+14,fy-4);
+    if(trk.err){cx.fillStyle='rgba(255,125,51,.8)'; cx.font='300 10px '+F; cx.fillText(`${trk.err[0]>=0?'+':''}${trk.err[0].toFixed(1)}°  ${trk.err[1]>=0?'+':''}${trk.err[1].toFixed(1)}°`,fx+fr+14,fy+10);} }
+  // corner readouts
+  const lab=(x,y,k,v,al)=>{cx.textAlign=al; cx.textBaseline='alphabetic'; cx.font='400 8.5px '+F; cx.fillStyle=ICE+'.5)'; cx.fillText(k.split('').join(' '),x,y); cx.font='200 22px '+F; cx.fillStyle=ICE+(live?'.95)':'.35)'); cx.fillText(v,x,y+24);};
+  const fm=v=>live?(v>=0?'+':'−')+Math.abs(v).toFixed(2).padStart(6,'0')+'°':'— — —';
+  lab(28,H-58,'PAN',fm(p),'left'); lab(170,H-58,'TILT',fm(t),'left');
+  lab(W-28,H-58,'FIELD OF VIEW',fovH.toFixed(0)+'°','right'); lab(W-28,40,'SOURCE',hasVid?`${vid.videoWidth} × ${vid.videoHeight}`:'NO VIDEO','right');
+  lab(28,40,'STATE',live?G.state.toUpperCase():'OFFLINE','left');
+  if(!live){cx.textAlign='center';cx.font='400 9px '+F;cx.fillStyle=OR;cx.fillText('C O N N E C T   A R D U I N O   O R   S I M U L A T E',mx,my+R*1.22+26);}
+  // side panel numbers and state
+  $('vP').textContent=live?p.toFixed(2):'—'; $('vT').textContent=live?t.toFixed(2):'—';
+  const st=$('tState'); st.textContent=live?G.state:'—'; st.className='tag'+(/Alarm|Hold|Door/.test(G.state)?' warn':(live?' on':''));
+  requestAnimationFrame(draw);
+}
+draw();
+log('Sightline 0.3 — open in Chrome or Edge. Start with Connect Arduino.');
+</script>
+</body>
+</html>

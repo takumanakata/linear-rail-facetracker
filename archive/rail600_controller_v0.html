@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>600レール</title>
+<style>
+:root{
+  --bg:#e7e9eb; --panel:#f6f7f8; --ink:#25292d; --sub:#6b7279; --line:#c9cdd1;
+  --rail:#9aa0a6; --range:#e8742c; --block:#3b4046; --cap:#e8742c; --ok:#2f8a57; --warn:#c0392b; --btn:#fff;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#1d2023; --panel:#262a2e; --ink:#e7e9eb; --sub:#9aa1a8; --line:#3a3f45;
+    --rail:#5f656b; --range:#f08a46; --block:#c9cdd1; --cap:#f08a46; --ok:#5cc28a; --warn:#ff7a6b; --btn:#30353a; color-scheme:dark; }
+}
+*{box-sizing:border-box}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Yu Gothic UI","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;font-size:15px;line-height:1.6}
+main{max-width:820px;margin:0 auto;padding:20px 18px 40px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:16px}
+h1{font-size:20px;margin:0}
+h2{font-size:15px;margin:0 0 10px}
+.state{display:flex;align-items:center;gap:8px;color:var(--sub)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--line)} .dot.on{background:var(--ok)} .dot.alarm{background:var(--warn)}
+.spacer{flex:1}
+button{font:inherit;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:6px;padding:8px 14px;cursor:pointer;min-height:42px}
+button:focus-visible,input:focus-visible,.track:focus-visible{outline:2px solid var(--cap);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.stop{background:var(--warn);color:#fff;border-color:var(--warn);font-weight:700}
+input[type=number]{font:inherit;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:7.5em;min-height:40px;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--cap)}
+label{display:block;font-size:13px;color:var(--sub);margin-bottom:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:14px}
+.pos{font-size:60px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.pos small{font-size:20px;font-weight:500;color:var(--sub);margin-left:4px}
+.range{color:var(--sub);margin:6px 0 12px}
+svg.rail{width:100%;height:56px;display:block}
+.track{position:relative;height:76px;border-radius:38px;background:var(--bg);border:1px solid var(--line);touch-action:none;user-select:none;cursor:grab;margin-top:6px}
+.track .center{position:absolute;left:50%;top:14px;bottom:14px;width:2px;background:var(--line);transform:translateX(-1px)}
+.track .fill{position:absolute;top:30px;height:16px;background:var(--cap);opacity:.35;border-radius:8px}
+.knob{position:absolute;top:8px;width:60px;height:60px;border-radius:50%;background:var(--block);left:50%;margin-left:-30px}
+.knob::after{content:"";position:absolute;inset:22px;border-radius:50%;background:var(--cap)}
+.knob.spring{transition:left .18s ease-out}
+@media (prefers-reduced-motion: reduce){.knob.spring{transition:none}}
+.msg{color:var(--sub);margin-top:8px;font-variant-numeric:tabular-nums}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row > button{flex:1 1 0}
+.slider{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;margin-top:12px}
+.slider .val{display:flex;align-items:center;gap:6px;color:var(--sub);font-size:13px}
+.scale{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums;grid-column:1}
+.hint{font-size:13px;color:var(--sub);margin:6px 0 0}
+.settings{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:600px){.settings{grid-template-columns:1fr}}
+.ctl{display:flex;gap:8px;align-items:center}
+.ctl input[type=range]{flex:1;min-width:0}
+.anim{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:14px}
+.anim select{font:inherit;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:6px;padding:7px 10px;min-height:42px;flex:1 1 220px}
+.switch{display:flex;align-items:center;gap:12px;cursor:pointer;font-size:15px;color:var(--ink)}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch .sw{width:48px;height:28px;border-radius:14px;background:var(--line);position:relative;flex:0 0 auto;transition:background .15s}
+.switch .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.switch input:checked + .sw{background:var(--cap)}
+.switch input:checked + .sw::after{left:23px}
+.switch input:focus-visible + .sw{outline:2px solid var(--cap);outline-offset:2px}
+.switch input:disabled ~ *{opacity:.4;cursor:default}
+@media (prefers-reduced-motion: reduce){.switch .sw,.switch .sw::after{transition:none}}
+details{margin-top:10px} summary{cursor:pointer;color:var(--sub)}
+.console{background:var(--bg);border:1px solid var(--line);border-radius:6px;height:150px;overflow:auto;padding:8px 10px;font-family:Consolas,monospace;font-size:12.5px;white-space:pre-wrap;margin-top:10px}
+.err{color:var(--warn)}
+.banner{background:var(--warn);color:#fff;border-radius:8px;padding:12px 14px;margin-bottom:16px;display:none}
+</style>
+</head>
+<body>
+<main>
+  <div class="banner" id="nosupport">このブラウザはUSB通信に対応していません。<b>Chrome</b>か<b>Edge</b>で開いてください。</div>
+  <header>
+    <h1>600レール</h1>
+    <div class="state"><span class="dot" id="dot"></span><span id="stateText">未接続</span></div>
+    <div class="spacer"></div>
+    <button class="primary" id="btnConnect">接続</button>
+    <button class="stop" id="btnStop" disabled>止める</button>
+  </header>
+
+  <div class="panel">
+    <div class="pos" id="pos">—<small>mm</small></div>
+    <div class="range" id="rangeText">始点と終点はまだ決まっていません</div>
+    <svg class="rail" viewBox="0 0 1000 56" preserveAspectRatio="none" aria-hidden="true">
+      <rect x="0" y="22" width="1000" height="12" rx="3" fill="var(--rail)"/>
+      <rect id="rangeBar" x="0" y="22" width="0" height="12" fill="var(--range)" opacity=".55"/>
+      <g id="carriage"><rect x="-26" y="12" width="52" height="32" rx="4" fill="var(--block)"/><circle cx="0" cy="28" r="5" fill="var(--cap)"/></g>
+    </svg>
+
+    <div class="track" id="track" tabindex="0" role="slider" aria-label="ジョイスティック" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+      <div class="center"></div><div class="fill" id="fill"></div><div class="knob spring" id="knob"></div>
+    </div>
+    <div class="msg" id="msg">つまみを左右に倒している間だけ動きます。キーボードの ← → でも動きます。</div>
+
+    <div class="row" style="margin-top:16px">
+      <button id="btnStart">ここを始点にする</button>
+      <button id="btnEnd" disabled>ここを終点にする</button>
+      <button id="btnClear">始点・終点を消す</button>
+    </div>
+    <div class="anim">
+      <label class="switch" id="rndWrap">
+        <input type="checkbox" id="rndSw" role="switch" disabled>
+        <span class="sw" aria-hidden="true"></span>
+        <span>始点と終点の間で動かし続ける</span>
+      </label>
+      <select id="animMode" aria-label="動き方">
+        <option value="pingpong">往復</option>
+        <option value="random">ランダム（近く・遠くにばらばら）</option>
+        <option value="printer">3Dプリンター風（小刻みに動いて止まる）</option>
+      </select>
+    </div>
+  </div>
+
+  <details>
+    <summary>設定</summary>
+    <div class="panel settings" style="margin-top:10px">
+      <div>
+        <label for="maxN">最高速度（mm/秒）</label>
+        <div class="ctl"><input type="range" id="maxR" min="1" max="250" step="1" value="50"><input type="number" id="maxN" min="1" max="250" step="1" value="50"></div>
+        <p class="hint">1〜250。ジョイスティックを端まで倒したときと、ランダムの速さ。</p>
+      </div>
+      <div>
+        <label for="accN">加速度（mm/秒²）</label>
+        <div class="ctl"><input type="range" id="accR" min="50" max="3000" step="50" value="800"><input type="number" id="accN" min="50" max="3000" step="50" value="800"></div>
+        <p class="hint">小さいとふんわり、大きいときびきび動き出して止まる。</p>
+      </div>
+    </div>
+  </details>
+  <details>
+    <summary>通信の記録</summary>
+    <div class="console" id="console"></div>
+  </details>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+if(!('serial' in navigator)){ $('nosupport').style.display='block'; $('btnConnect').disabled=true; }
+
+const STEPS=40, VMAX=250;                     // 1mmあたり40ステップ（GT2 20T・8分割）／上限 250mm/秒
+let port=null, reader=null, writer=null, reading=false, poll=null;
+let queue=[], waiting=false, buf='', wchain=Promise.resolve();
+let wpos=0, wco=0, mpos=0, gstate='', unlockAt=0;
+let lo=null, hi=null, startSet=false, randomOn=false;
+const enc=new TextEncoder();
+
+function log(t,cls){ const c=$('console'), d=document.createElement('div'); if(cls) d.className=cls; d.textContent=t; c.appendChild(d); while(c.childNodes.length>200) c.removeChild(c.firstChild); c.scrollTop=c.scrollHeight; }
+function writeRaw(s){ if(!writer) return Promise.resolve(); wchain=wchain.then(()=>writer.write(enc.encode(s))).catch(()=>{}); return wchain; }
+function send(l){ queue.push(l); pump(); }
+function pump(){ if(waiting||!queue.length||!writer) return; const l=queue.shift(); waiting=true; log('> '+l); writeRaw(l+'\n'); }
+
+/* 受信 */
+function onLine(line){
+  line=line.trim(); if(!line) return;
+  if(line[0]==='<'){ status(line); return; }
+  if(line==='ok'||line.startsWith('error')){ if(line!=='ok'){ log(line,'err'); $('msg').textContent='Arduinoが命令を受け付けませんでした（'+line+'）'; } waiting=false; pump(); return; }
+  log(line, line.startsWith('ALARM')?'err':'');
+  if(line.startsWith('Grbl')){ queue=[]; waiting=false; randomOn=false; clearRange(); setTimeout(()=>send('$$'),300); }
+  const m=line.match(/^\$(\d+)=([-\d.]+)/); if(!m) return;
+  const k=m[1], v=parseFloat(m[2]);
+  if(k==='22'&&v!==0){ send('$22=0'); send('$X'); }                     // 自動原点はオフ
+  if(k==='100'&&Math.abs(v-STEPS)>0.001){ log(`1mmあたりのステップ数を ${STEPS} に直します`); send(`$100=${STEPS}`); }
+  if(k==='110'&&v<VMAX*60){ send(`$110=${VMAX*60}`); }                    // 速さの上限はこの画面で管理
+  if(k==='120'){ if(v<100){ log('加速度が小さすぎるので 800 にします'); setAcc(800,true); } else setAcc(v,false); }
+}
+function status(s){
+  const p=s.slice(1,-1).split('|'); gstate=p[0];
+  for(const x of p){
+    if(x.startsWith('MPos:')) mpos=parseFloat(x.slice(5));
+    if(x.startsWith('WCO:')) wco=parseFloat(x.slice(4));
+    if(x.startsWith('WPos:')){ wpos=parseFloat(x.slice(5)); mpos=wpos+wco; }
+  }
+  wpos=mpos-wco; render();
+  if(gstate.startsWith('Alarm') && performance.now()>unlockAt){ unlockAt=performance.now()+2000; send('$X'); }
+  if(gstate==='Jog' && !jogging && !randomOn && performance.now()>quietUntil+400){ quietUntil=performance.now(); writeRaw('\x85'); }
+}
+
+/* 表示 */
+const JA={Idle:'待機中',Run:'移動中',Jog:'移動中',Alarm:'ロック中',Hold:'一時停止'};
+function render(){
+  $('pos').innerHTML=wpos.toFixed(1)+'<small>mm</small>';
+  $('stateText').textContent=(randomOn?'ランダム移動中':JA[gstate.split(':')[0]]||gstate);
+  $('dot').className='dot '+(gstate.startsWith('Alarm')?'alarm':'on');
+  let a=lo??wpos-100, b=hi??wpos+100; if(a===b){a-=50;b+=50;}
+  const pad=(b-a)*0.12, A=a-pad, B=b+pad, sx=v=>Math.max(0,Math.min(1,(v-A)/(B-A)))*1000;
+  $('carriage').setAttribute('transform',`translate(${sx(wpos)},0)`);
+  if(lo!==null&&hi!==null){ $('rangeBar').setAttribute('x',sx(lo)); $('rangeBar').setAttribute('width',sx(hi)-sx(lo)); }
+  else $('rangeBar').setAttribute('width',0);
+}
+function refreshButtons(){
+  $('btnEnd').disabled=!startSet;
+  const ok=lo!==null&&hi!==null&&hi-lo>1;
+  $('rndSw').disabled=!ok&&!randomOn; $('rndSw').checked=randomOn;
+  if(lo!==null&&hi!==null) $('rangeText').textContent=`動ける範囲：0 〜 ${(hi-lo).toFixed(1)} mm`;
+  else if(startSet) $('rangeText').textContent='始点を決めました。もう片方の端まで動かして「ここを終点にする」';
+  else $('rangeText').textContent='始点と終点はまだ決まっていません';
+}
+function clearRange(){ lo=hi=null; startSet=false; stopRandom(); refreshButtons(); render(); }
+
+/* 接続 */
+async function connect(){
+  try{ port=await navigator.serial.requestPort(); await port.open({baudRate:115200}); }
+  catch(e){ log('接続できませんでした：'+e.message,'err'); port=null; return; }
+  writer=port.writable.getWriter(); reading=true;
+  $('btnConnect').textContent='切断'; $('btnStop').disabled=false; $('stateText').textContent='接続中…';
+  (async()=>{
+    const dec=new TextDecoderStream(); const done=port.readable.pipeTo(dec.writable).catch(()=>{});
+    reader=dec.readable.getReader();
+    try{ while(reading){ const {value,done:d}=await reader.read(); if(d) break; buf+=value; let i; while((i=buf.indexOf('\n'))>=0){ onLine(buf.slice(0,i)); buf=buf.slice(i+1); } } }
+    catch(e){ log('通信が切れました','err'); } finally{ try{reader.releaseLock();}catch(_){} await done; }
+  })();
+  poll=setInterval(()=>writeRaw('?'),150);
+}
+async function disconnect(){
+  reading=false; clearInterval(poll); randomOn=false;
+  try{await reader.cancel();}catch(_){} try{writer.releaseLock();}catch(_){} try{await port.close();}catch(_){}
+  port=writer=reader=null; queue=[]; waiting=false;
+  $('btnConnect').textContent='接続'; $('btnStop').disabled=true; $('stateText').textContent='未接続'; $('dot').className='dot';
+}
+$('btnConnect').onclick=()=>port?disconnect():connect();
+async function hardStop(){ randomOn=false; jogging=0; jogTarget=null; queue=queue.filter(l=>!l.startsWith('$J=')); quietUntil=performance.now()+250; await writeRaw('\x85'); refreshButtons(); }
+$('btnStop').onclick=hardStop;
+
+/* 始点・終点 */
+$('btnStart').onclick=()=>{ send('G10 L20 P1 X0'); lo=hi=null; startSet=true; refreshButtons(); };
+$('btnEnd').onclick=()=>{ if(!startSet) return; lo=Math.min(0,wpos); hi=Math.max(0,wpos); refreshButtons(); render(); };
+$('btnClear').onclick=clearRange;
+
+/* 速さ・加速 */
+function link(r,n,cb){ r.addEventListener('input',()=>{n.value=r.value; cb&&cb();}); n.addEventListener('change',()=>{ let v=Math.max(+n.min,Math.min(+n.max,parseFloat(n.value)||+n.min)); n.value=v; r.value=v; cb&&cb(); }); }
+link($('maxR'),$('maxN'));
+let accTimer=null;
+function setAcc(v,sendIt){ v=Math.round(v); $('accR').value=v; $('accN').value=v; if(sendIt){ clearTimeout(accTimer); accTimer=setTimeout(()=>send(`$120=${v}`),400); } }
+link($('accR'),$('accN'),()=>setAcc(parseFloat($('accN').value),true));
+const maxSpeed=()=>parseFloat($('maxN').value)||50;     // mm/秒
+
+/* ジョイスティック
+   行き先（絶対位置）を少しずつ先へ送る方式。行き先は始点〜終点の中に必ず収めるので、
+   止める命令が遅れても範囲の外へは出ない。先に送っておく距離は「今の速さで止まれる距離」程度に抑える */
+const DT=0.10, DEAD=0.06;
+let ui=0, key=0, dragging=false, jogging=0, jogTarget=null, quietUntil=0;
+const track=$('track'), knob=$('knob'), fill=$('fill');
+function setKnob(d){ const w=track.clientWidth, h=(w-60)/2, x=w/2+d*h; knob.style.left=x+'px'; fill.style.left=Math.min(w/2,x)+'px'; fill.style.width=Math.abs(x-w/2)+'px'; track.setAttribute('aria-valuenow',Math.round(d*100)); }
+function defl(e){ const r=track.getBoundingClientRect(); return Math.max(-1,Math.min(1,(e.clientX-(r.left+r.width/2))/((r.width-60)/2))); }
+track.addEventListener('pointerdown',e=>{ if(randomOn) stopRandom(); dragging=true; track.setPointerCapture(e.pointerId); knob.classList.remove('spring'); ui=defl(e); setKnob(ui); });
+track.addEventListener('pointermove',e=>{ if(dragging){ ui=defl(e); setKnob(ui); } });
+function release(){ dragging=false; ui=0; knob.classList.add('spring'); setKnob(0); }
+track.addEventListener('pointerup',release); track.addEventListener('pointercancel',release);
+document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return; if(e.key==='ArrowRight'||e.key==='ArrowLeft'){ e.preventDefault(); if(randomOn) stopRandom(); key=(e.key==='ArrowRight'?1:-1)*(e.shiftKey?1:0.45); setKnob(key); } });
+document.addEventListener('keyup',e=>{ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){ key=0; if(!dragging) setKnob(0); } });
+window.addEventListener('blur',()=>{ key=0; if(dragging) release(); });
+window.addEventListener('resize',()=>setKnob(ui||key));
+const accel=()=>parseFloat($('accN').value)||800;
+
+async function stopJog(){ if(!jogging) return; jogging=0; jogTarget=null; quietUntil=performance.now()+200; queue=queue.filter(l=>!l.startsWith('$J=')); await writeRaw('\x85'); }
+setInterval(async()=>{
+  if(!port||randomOn) return;
+  const d=dragging?ui:key;
+  if(Math.abs(d)<DEAD){ if(jogging){ await stopJog(); $('msg').textContent='つまみを左右に倒している間だけ動きます。キーボードの ← → でも動きます。'; } return; }
+  const now=performance.now(); if(now<quietUntil) return;
+  const dir=Math.sign(d), vs=Math.max(0.5,maxSpeed()*d*d);
+  if(jogging&&jogging!==dir){ await stopJog(); return; }
+  if(!jogging){ jogging=dir; jogTarget=wpos; }
+  $('msg').textContent=`${vs.toFixed(1)} mm/秒で${dir>0?'＋':'−'}方向へ`;
+  if(queue.some(l=>l.startsWith('$J='))) return;
+  const lead=vs*0.3+vs*vs/(2*accel())+0.5;                 // 先に送っておく距離
+  if((jogTarget-wpos)*dir>lead) return;
+  let next=jogTarget+dir*Math.max(vs*DT,0.2);
+  if(lo!==null&&hi!==null) next=Math.max(lo,Math.min(hi,next));
+  if((next-jogTarget)*dir<0.01){ $('msg').textContent=dir>0?'終点に着きました':'始点に着きました'; return; }
+  jogTarget=next;
+  send(`$J=G90 X${next.toFixed(3)} F${(vs*60).toFixed(0)}`);
+},40);
+
+/* 動かし続ける（3つの動き方） */
+let animTarget=null, animPhase='idle', pauseUntil=0;
+function stopRandom(){ if(!randomOn) return; randomOn=false; animTarget=null; animPhase='idle'; queue=queue.filter(l=>!l.startsWith('$J=')); writeRaw('\x85'); refreshButtons(); }
+$('rndSw').addEventListener('change',e=>{ if(!e.target.checked){ stopRandom(); return; } if(lo===null||hi===null||!port){ e.target.checked=false; return; } randomOn=true; animPhase='idle'; pauseUntil=0; refreshButtons(); });
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function nextMove(mode){
+  const span=hi-lo;
+  if(mode==='pingpong'){ return {to:(Math.abs(wpos-hi)<Math.abs(wpos-lo))?lo:hi, pause:0.15}; }
+  if(mode==='random'){
+    // 短い移動と長い移動が混ざるように、距離をばらつかせる
+    const r=Math.random(), dist= r<0.45? rnd(0.02,0.12)*span : r<0.8? rnd(0.12,0.4)*span : rnd(0.4,1)*span;
+    let dir=Math.random()<0.5?-1:1; let to=wpos+dir*dist;
+    if(to<lo||to>hi) to=wpos-dir*dist;
+    return {to:Math.max(lo,Math.min(hi,to)), pause:rnd(0,0.3)};
+  }
+  // printer：小刻みに動いて、少し止まる、を繰り返す
+  const r=Math.random(), dist= r<0.7? rnd(2,20) : r<0.95? rnd(20,70) : rnd(70,Math.max(80,span*0.5));
+  let dir=Math.random()<0.5?-1:1; let to=wpos+dir*Math.min(dist,span);
+  if(to<lo||to>hi) to=wpos-dir*Math.min(dist,span);
+  const pr=Math.random(), pause= pr<0.55? rnd(0.05,0.25) : pr<0.9? rnd(0.3,0.9) : rnd(1.0,2.0);
+  return {to:Math.max(lo,Math.min(hi,to)), pause};
+}
+let curPause=0, moveStart=0;
+setInterval(()=>{
+  if(!randomOn||!port||lo===null||hi===null) return;
+  const now=performance.now();
+  if(animPhase==='moving'){
+    if(gstate==='Idle' && Math.abs(wpos-animTarget)<0.3){ animPhase='pausing'; pauseUntil=now+curPause*1000; }
+    else if(gstate==='Idle' && now-moveStart>1500){ animPhase='idle'; }   // 届かなかったら次へ
+    return;
+  }
+  if(now<pauseUntil||waiting||queue.length||gstate!=='Idle') return;
+  const m=nextMove($('animMode').value);
+  if(Math.abs(m.to-wpos)<0.5){ pauseUntil=now+100; return; }
+  animTarget=m.to; curPause=m.pause; animPhase='moving'; moveStart=now;
+  send(`$J=G90 X${m.to.toFixed(2)} F${(maxSpeed()*60).toFixed(0)}`);
+},60);
+
+setKnob(0); refreshButtons();
+</script>
+</body>
+</html>

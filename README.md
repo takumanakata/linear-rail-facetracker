@@ -3,6 +3,8 @@
 **Sightline** — a browser controller for a 600 mm linear rail with a pan / tilt head.
 Arduino Uno + CNC Shield V3 + GRBL, driven from Chrome or Edge over Web Serial. No install.
 
+**Open the app: https://takumanakata.github.io/linear-rail-facetracker/**
+
 - `index.html` — the app (single file). Pan / tilt jog, zeroing, limits, camera preview, face tracking, built-in simulator.
 - `docs/DESIGN.md` — design notes (axes, zeroing, look-at motion, camera, stages). Japanese.
 - `archive/rail600_controller_v0.html` — the earlier rail-only controller this grew from.

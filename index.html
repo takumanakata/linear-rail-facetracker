@@ -61,12 +61,15 @@ footer{grid-column:1/4;display:grid;grid-template-columns:1fr 300px;gap:12px}
 #log .tx{color:var(--ice)} #log .er{color:var(--or)}
 #cmd{padding:12px 16px;display:flex;flex-direction:column;gap:6px;border:1px solid var(--ln);background:rgba(10,15,20,.55)}
 #cmd input{width:100%;font-family:ui-monospace,"SF Mono",Menlo,monospace;text-align:left}
+.row label small{font-size:9px;opacity:.7;letter-spacing:.02em}
+details{margin-top:10px} summary{cursor:pointer;color:var(--dim);font-size:9px;letter-spacing:.3em;text-transform:uppercase;list-style:none;padding:6px 0}
+summary::before{content:"+";display:inline-block;width:14px} details[open] summary::before{content:"–"} summary::-webkit-details-marker{display:none}
 .hint{color:var(--dim);font-size:10px;line-height:1.6;letter-spacing:.03em;opacity:.8}
 </style>
 </head>
 <body>
 <header>
-  <b>SIGHTLINE</b><i>PAN · TILT · TRACK — 0.6</i>
+  <b>SIGHTLINE</b><i>PAN · TILT · TRACK — 0.6.1</i>
   <div class="st"><span id="tLink" class="tag">Offline</span><span id="tState" class="tag">—</span><span id="tTrk" class="tag">Track off</span></div>
 </header>
 
@@ -99,13 +102,14 @@ footer{grid-column:1/4;display:grid;grid-template-columns:1fr 300px;gap:12px}
   <div class="row"><label>Horizontal FOV °</label><input type="number" id="fov" value="65" step="1"></div>
   <label class="ck"><input type="checkbox" id="mir">Mirror preview</label>
 
-  <h2>Face tracking</h2>
-  <div class="row"><button id="bTrk" disabled>Start tracking</button></div>
-  <div class="row"><label>Gain</label><input type="number" id="kp" value="2.5" step="0.1"></div>
-  <div class="row"><label>Dead zone °</label><input type="number" id="dead" value="1" step="0.5"></div>
-  <div class="row"><label>Camera delay ms</label><input type="number" id="lat" value="180" step="20"></div>
-  <div class="hint" id="trkMsg">Open a camera first.</div>
-  <div class="hint">With tracking off: click a point on the picture to centre it, or drag to steer.</div>
+  <h2>Tracking feel</h2>
+  <div class="seg" id="feelSeg"><button data-k="1.5" data-d="2">Calm</button><button data-k="2.5" data-d="1">Normal</button><button data-k="4" data-d="0.7">Quick</button></div>
+  <div class="hint" id="trkMsg">Open a camera, then press Track face on the picture.</div>
+  <details><summary>Fine tuning</summary>
+    <div class="row"><label>Gain<br><small>higher = chases harder</small></label><input type="number" id="kp" value="2.5" step="0.1"></div>
+    <div class="row"><label>Dead zone °<br><small>ignores offsets smaller than this</small></label><input type="number" id="dead" value="1" step="0.5"></div>
+    <div class="row"><label>Camera delay ms<br><small>raise if it sways back and forth</small></label><input type="number" id="lat" value="180" step="20"></div>
+  </details>
 </aside>
 
 <main class="sq">
@@ -269,7 +273,7 @@ async function startCam(id){ try{ if(vid.srcObject)vid.srcObject.getTracks().for
     { const tk=vid.srcObject.getVideoTracks()[0], c=(tk.getCapabilities&&tk.getCapabilities())||{}; ZM.real=(c.zoom&&c.zoom.max>c.zoom.min)?{min:c.zoom.min||1,max:c.zoom.max,track:tk}:null; ZM.max=ZM.real?Math.max(1.01,ZM.real.max/ZM.real.min):5; $('zring').hidden=false; setZoom(1); log(ZM.real?`Zoom: this camera zooms its own lens (up to ${ZM.max.toFixed(1)}×)`:'Zoom: this camera has no remote zoom — the ring magnifies the picture on screen'); }
     const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'), cur=vid.srcObject.getVideoTracks()[0].getSettings().deviceId;
     $('camSel').innerHTML=''; ds.forEach(d=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||'Camera';o.selected=d.deviceId===cur;$('camSel').appendChild(o);});
-    $('bTrk').disabled=false; $('bTrk2').hidden=false; $('trkMsg').textContent='Loading face detector…'; loadDetector();
+    $('bTrk2').hidden=false; $('trkMsg').textContent='Loading face detector…'; loadDetector();
   }catch(e){log('Could not open camera: '+e.message,'er');} }
 $('bCam').onclick=()=>startCam(); $('bCamR').onclick=()=>startCam($('camSel').value||undefined);
 if(navigator.mediaDevices) navigator.mediaDevices.addEventListener('devicechange',async()=>{ if(!vid.srcObject) return; const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'), cur=$('camSel').value; $('camSel').innerHTML=''; ds.forEach(d=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||'Camera';o.selected=d.deviceId===cur;$('camSel').appendChild(o);}); log('Camera list updated: '+ds.map(d=>d.label).join(' / ')); }); $('camSel').onchange=e=>startCam(e.target.value);
@@ -281,8 +285,8 @@ async function loadDetector(){ if(trk.det) { $('trkMsg').textContent='Face detec
     $('trkMsg').textContent='Face detector ready';
   }catch(e){ if('FaceDetector' in window){ const d=new FaceDetector({fastMode:true}); trk.det=async()=>(await d.detect(vid)).map(f=>({x:f.boundingBox.x,y:f.boundingBox.y,w:f.boundingBox.width,h:f.boundingBox.height})); $('trkMsg').textContent='Using the browser’s built-in face detector'; }
     else{ $('trkMsg').textContent='Face detector failed to load (needs internet)'; log('Face detector: '+e.message,'er'); } } }
-function toggleTrack(){ if(!trk.on&&!cfgOK()){log('Machine settings are not written yet — press Write to Arduino first','er');return;} trk.on=!trk.on; $('bTrk').textContent=trk.on?'Stop tracking':'Start tracking'; $('bTrk').classList.toggle('act',trk.on); $('bTrk2t').textContent=trk.on?'Tracking — tap to stop':'Track face'; $('bTrk2').classList.toggle('act',trk.on); $('tTrk').textContent=trk.on?'Tracking':'Track off'; $('tTrk').className='tag'+(trk.on?' on':''); if(!trk.on) rt(0x85); }
-$('bTrk').onclick=toggleTrack; $('bTrk2').onclick=toggleTrack;
+function toggleTrack(){ if(!trk.on&&!cfgOK()){log('Machine settings are not written yet — press Write to Arduino first','er');return;} trk.on=!trk.on; $('bTrk2t').textContent=trk.on?'Tracking — tap to stop':'Track face'; $('bTrk2').classList.toggle('act',trk.on); $('tTrk').textContent=trk.on?'Tracking':'Track off'; $('tTrk').className='tag'+(trk.on?' on':''); if(!trk.on) rt(0x85); }
+$('bTrk2').onclick=toggleTrack;
 const TR={v:[0,0],mv:[false,false],n:0,hz:0,t0:performance.now(),last:0,w:null,wv:[0,0]};
 function degAt(a,t){ return posAt(idx(a),t)*sign(a); }
 async function visionStep(){
@@ -347,6 +351,9 @@ const KEEP=['axPan','axTilt','invPan','invTilt','spd','vmax','acc','fov','mir','
 function saveCfg(){ try{ const o={}; KEEP.forEach(k=>{const el=$(k); o[k]=el.type==='checkbox'?el.checked:el.value;}); localStorage.setItem('sightline.cfg',JSON.stringify(o)); }catch(e){} }
 try{ const o=JSON.parse(localStorage.getItem('sightline.cfg')||'{}'); KEEP.forEach(k=>{ if(k in o){const el=$(k); if(el.type==='checkbox')el.checked=o[k]; else el.value=o[k];} }); setZoom(1); }catch(e){}
 KEEP.forEach(k=>$(k).addEventListener('change',saveCfg));
+function feelMark(){ [...$('feelSeg').children].forEach(b=>b.classList.toggle('act',Math.abs(+b.dataset.k-num('kp'))<0.01&&Math.abs(+b.dataset.d-num('dead'))<0.01)); }
+$('feelSeg').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; $('kp').value=b.dataset.k; $('dead').value=b.dataset.d; saveCfg(); feelMark(); };
+['kp','dead'].forEach(k=>$(k).addEventListener('input',feelMark)); feelMark();
 
 /* ---------- HUD ---------- */
 const hud=$('hud'), cx=hud.getContext('2d'); let t0=performance.now();
